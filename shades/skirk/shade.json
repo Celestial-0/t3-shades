@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "skirk",
+  "name": "Skirk",
+  "tagline": "Deep indigo with cool blue accents.",
+  "description": "Skirk has a dark indigo palette with cool blue accents and a light palette too. It includes a wallpaper and animated custom styling with reduced-motion support.",
+  "author": {
+    "github": "Celestial-0",
+    "url": "https://github.com/Celestial-0"
+  },
+  "tags": ["dark", "light-variant", "animated", "custom-css", "artwork"],
+  "license": "MIT",
+  "artwork": {
+    "file": "background.jpg",
+    "source": "Supplied with the Skirk theme; original artist and source not recorded.",
+    "license": "Redistribution permission unverified"
+  },
+  "createdAt": "2026-12-05"
+}

@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "blackhole",
+  "name": "Blackhole",
+  "tagline": "Near-black panels with warm orange accents.",
+  "description": "A near-black theme with warm orange accents and a light palette. It includes a wallpaper and custom CSS for the sidebar, composer and popovers.",
+  "author": {
+    "github": "Celestial-0",
+    "url": "https://github.com/Celestial-0"
+  },
+  "tags": ["dark", "light-variant", "custom-css", "artwork"],
+  "license": "MIT",
+  "artwork": {
+    "file": "background.jpg",
+    "source": "Supplied with the Blackhole theme; original artist and source not recorded.",
+    "license": "Redistribution permission unverified"
+  },
+  "createdAt": "2026-12-05"
+}

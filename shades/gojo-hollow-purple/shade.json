@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "gojo-hollow-purple",
+  "name": "Gojo Hollow Purple",
+  "tagline": "Violet accents on black.",
+  "description": "The dark palette puts violet accents on black panels; there is also a light palette. The bundle includes a wallpaper and animated CSS with reduced-motion support.",
+  "author": {
+    "github": "Celestial-0",
+    "url": "https://github.com/Celestial-0"
+  },
+  "tags": ["dark", "light-variant", "animated", "custom-css", "artwork"],
+  "license": "MIT",
+  "artwork": {
+    "file": "background.png",
+    "source": "Supplied with the Gojo Hollow Purple theme; original artist and source not recorded.",
+    "license": "Redistribution permission unverified"
+  },
+  "createdAt": "2026-12-05"
+}

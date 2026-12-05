@@ -1,0 +1,22 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "allowJs": true,
+    "checkJs": true,
+    "types": ["bun", "node"],
+    "lib": ["ES2022", "DOM"],
+    "noEmit": true
+  },
+  "include": [
+    "prepare-marketplace.ts",
+    "prepare-marketplace.test.ts",
+    "palette-preparation.test.ts",
+    "palette-tokens.mjs",
+    "palette-tokens.test.ts",
+    "verify-marketplace-export.ts",
+    "verify-marketplace-export.test.ts",
+    "test-support/**/*.ts"
+  ]
+}

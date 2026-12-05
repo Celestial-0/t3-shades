@@ -1,0 +1,9 @@
+# Registry hashes describe exact source bytes on every supported platform.
+* text=auto eol=lf
+
+*.jpg binary
+*.jpeg binary
+*.png binary
+*.webp binary
+*.ico binary
+*.zip binary

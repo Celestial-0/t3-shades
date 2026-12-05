@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "goku-perfected",
+  "name": "Goku Perfected",
+  "tagline": "Cool blue accents on a dark background.",
+  "description": "A dark theme with cool blue accents, a wallpaper and CSS for the conversation background and sidebar. It has no light palette.",
+  "author": {
+    "github": "Celestial-0",
+    "url": "https://github.com/Celestial-0"
+  },
+  "tags": ["dark", "custom-css", "artwork"],
+  "license": "MIT",
+  "artwork": {
+    "file": "background.jpg",
+    "source": "Supplied with the Goku Perfected theme; original artist and source not recorded.",
+    "license": "Redistribution permission unverified"
+  },
+  "createdAt": "2026-12-05"
+}

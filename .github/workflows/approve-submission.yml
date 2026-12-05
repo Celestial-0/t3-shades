@@ -1,0 +1,88 @@
+name: Approve Shade Submission
+
+on:
+  workflow_run:
+    workflows: [Validate Shades & Packages]
+    types: [completed]
+
+permissions:
+  contents: read
+  actions: read
+  pull-requests: read
+
+# Queue same-source attempts without cancelling a controller that may be merging.
+# Every attempt is independently verified; controller reruns never reuse approval.
+concurrency:
+  group: shade-approval-${{ github.event.workflow_run.id }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'pull_request' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      base: ${{ steps.prepare.outputs.base }}
+      evidence: ${{ steps.prepare.outputs.evidence }}
+    steps:
+      - name: Checkout trusted base workflow revision
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.workflow_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+
+      - name: Prepare exact submission and approval identity
+        id: prepare
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bun scripts/publishing/approval-controller-command.ts prepare
+
+  merge:
+    needs: [prepare]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: shade-approval
+    permissions:
+      contents: write
+      actions: read
+      pull-requests: read
+      statuses: write
+    outputs:
+      merge_sha: ${{ steps.merge.outputs.merge_sha }}
+    steps:
+      - name: Checkout prepared trusted base
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.base }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+
+      - name: Verify current approval and merge exact revision
+        id: merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREPARED_SUBMISSION: ${{ needs.prepare.outputs.evidence }}
+        run: bun scripts/publishing/approval-controller-command.ts merge
+
+  publish:
+    needs: [merge]
+    uses: ./.github/workflows/publish-registry.yml
+    with:
+      source_sha: ${{ needs.merge.outputs.merge_sha }}
+      approval_run_id: ${{ github.run_id }}
+    permissions:
+      contents: read
+      actions: read
+      pages: write
+      id-token: write

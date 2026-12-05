@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "doctor-doom",
+  "name": "Doctor Doom",
+  "tagline": "Black panels with an emerald glow.",
+  "description": "Latverian Iron & Eldritch Emerald has high-contrast black and emerald palettes in dark and light mode. Its CSS adds blurred headers and composer surfaces, styled scrollbars and a layered conversation background.",
+  "author": {
+    "github": "Celestial-0",
+    "url": "https://github.com/Celestial-0"
+  },
+  "tags": [
+    "dark",
+    "light-variant",
+    "glass",
+    "custom-css",
+    "artwork"
+  ],
+  "license": "MIT",
+  "artwork": {
+    "file": "background.jpg",
+    "source": "Custom Doctor Doom wallpaper",
+    "license": "Personal / fan-art desktop customization"
+  },
+  "compatibility": {
+    "t3CodeVersion": "latest"
+  },
+  "createdAt": "2026-12-03"
+}

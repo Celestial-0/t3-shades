@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" fill="none" role="img" aria-labelledby="title desc">
+  <title id="title">T3 Shades icon concept</title>
+  <desc id="desc">Three horizontal swatch sections form a rounded S on a charcoal tile. The middle section is lavender.</desc>
+  <defs>
+    <path id="shade-mark" d="M716 296H432C224 296 224 512 432 512H592C800 512 800 728 592 728H308"/>
+    <clipPath id="top"><path d="M0 0H1024V416H0Z"/></clipPath>
+    <clipPath id="middle"><path d="M0 448H1024V576H0Z"/></clipPath>
+    <clipPath id="bottom"><path d="M0 608H1024V1024H0Z"/></clipPath>
+  </defs>
+  <rect width="1024" height="1024" rx="224" fill="#18181b"/>
+  <g stroke-width="144" stroke-linecap="round" stroke-linejoin="round">
+    <use href="#shade-mark" stroke="#fafafa" clip-path="url(#top)"/>
+    <use href="#shade-mark" stroke="#c4b5fd" clip-path="url(#middle)"/>
+    <use href="#shade-mark" stroke="#fafafa" clip-path="url(#bottom)"/>
+  </g>
+</svg>

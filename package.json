@@ -1,0 +1,39 @@
+{
+  "name": "t3-shades-workspace",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Community theme hub, validator, and CLI for T3 Code (T3 Shades).",
+  "packageManager": "bun@1.4.5",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "bun": ">=1.2.0",
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "dev": "bun --bun turbo run dev",
+    "build": "bun --bun turbo run build",
+    "test": "bun test --timeout 20000 scripts && bun test packages/core/test packages/cli/test && bun --bun turbo run test --filter=@t3-shades/web",
+    "lint": "bun --bun turbo run lint",
+    "typecheck": "bun --bun tsc -p scripts/marketplace/tsconfig.json && bun --bun tsc -p scripts/packaging/tsconfig.json && bun --bun tsc -p scripts/publishing/tsconfig.json && bun --bun turbo run typecheck && bun --bun tsc -p packages/core/tsconfig.test.json --noEmit && bun --bun tsc -p packages/cli/tsconfig.test.json --noEmit",
+    "prepare:marketplace": "bun scripts/marketplace/prepare-marketplace.ts",
+    "validate": "bun --bun turbo run build --filter=t3-shades && bun packages/cli/dist/bin.js validate --local",
+    "verify:export": "bun scripts/marketplace/verify-marketplace-export.ts",
+    "build:registry": "bun run prepare:marketplace",
+    "pack:cli": "bun scripts/packaging/prepare-cli-release.ts",
+    "verify:cli-release": "bun scripts/packaging/verify-cli-release.ts",
+    "check": "bun run build && bun run test && bun run lint && bun run typecheck && bun run validate && bun run verify:export"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.5",
+    "@types/culori": "^4.0.1",
+    "@types/node": "^26.6.11",
+    "culori": "^4.0.2",
+    "fflate": "^0.8.3",
+    "sharp": "^0.35.6",
+    "turbo": "^2.11.13",
+    "typescript": "^7.0.2"
+  }
+}

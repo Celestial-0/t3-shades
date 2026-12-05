@@ -1,0 +1,102 @@
+name: Validate Shades & Packages
+
+on:
+  # Unprivileged PR checks. The approval controller independently verifies trusted policy.
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled, ready_for_review]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: validate-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  policy:
+    name: Trusted contribution policy
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      head: ${{ steps.policy.outputs.head }}
+    steps:
+      - name: Checkout trusted base policy only
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+
+      # No install, dependency imports, caches, artifacts or contributor checkout in this job.
+      - name: Check live metadata and immutable Git blobs
+        id: policy
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: bun scripts/publishing/contribution-policy-github.ts
+
+  validate:
+    name: Read-only validation
+    needs: [policy]
+    # A blocked policy must fail this required check, not leave a successful skipped job.
+    if: always() && !cancelled()
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - name: Fail closed when the prerequisite policy did not pass
+        if: github.event_name == 'pull_request' && needs.policy.result != 'success'
+        run: exit 1
+
+      # Separate fresh runner. No secrets, write token, persisted credentials or shared caches.
+      - name: Checkout checked revision
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.policy.outputs.head || github.sha }}
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Build core and CLI
+        run: |
+          bun run --bun --filter '@t3-shades/core' build
+          bun run --bun --filter 't3-shades' build
+
+      - name: Validate sources and regenerate registry before app compilation
+        run: |
+          bun packages/cli/dist/bin.js validate --local
+          bun packages/cli/dist/bin.js build
+
+      - name: Build packages and apps
+        run: bun run --bun build
+
+      - name: Run tests with Bun
+        run: bun run --bun test
+
+      - name: Typecheck trusted policy
+        run: bun x --no-install tsc -p scripts/publishing/tsconfig.json
+
+      - name: Lint and typecheck
+        run: |
+          bun run --bun lint
+          bun run --bun typecheck
+
+      - name: Verify static routes and exported download bytes
+        run: bun run verify:export

@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "tsaritsa",
+  "name": "Tsaritsa",
+  "tagline": "Navy panels with frosted glass and drifting Cryo stars.",
+  "description": "Frozen Celestia has dark and light palettes with 61 color tokens, frosted glass panels and drifting Cryo stars. The animation supports reduced motion. Custom styling covers the composer, prompt drawer, Settings switches and model picker.",
+  "author": {
+    "github": "Celestial-0",
+    "url": "https://github.com/Celestial-0"
+  },
+  "tags": [
+    "dark",
+    "light-variant",
+    "glass",
+    "animated",
+    "custom-css",
+    "artwork"
+  ],
+  "license": "MIT",
+  "artwork": {
+    "file": "background.jpg",
+    "source": "Custom Tsaritsa wallpaper",
+    "license": "Personal / fan-art desktop customization"
+  },
+  "compatibility": {
+    "t3CodeVersion": "latest"
+  },
+  "createdAt": "2026-12-03"
+}

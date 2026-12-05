@@ -1,0 +1,16 @@
+{
+  "light": {
+    "canvas": "oklch(1 0 0)",
+    "surface": "oklch(1 0 0)",
+    "sidebar": "oklch(0.985 0 0)",
+    "accent": "oklch(0.21 0.006 285.885)",
+    "text": "oklch(0.141 0.005 285.823)"
+  },
+  "dark": {
+    "canvas": "oklch(0.141 0.005 285.823)",
+    "surface": "oklch(0.21 0.006 285.885)",
+    "sidebar": "oklch(0.21 0.006 285.885)",
+    "accent": "oklch(0.92 0.004 286.32)",
+    "text": "oklch(0.985 0 0)"
+  }
+}

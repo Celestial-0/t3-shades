@@ -1,0 +1,45 @@
+{
+  "name": "t3-shades",
+  "version": "0.0.1",
+  "description": "Install, pack, and validate community themes (Shades) for T3 Code.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Celestial-0/t3-shades.git",
+    "directory": "packages/cli"
+  },
+  "publishConfig": { "access": "public" },
+  "type": "module",
+  "bin": {
+    "t3-shades": "./dist/bin.js"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "dependencies": {
+    "@t3-shades/core": "workspace:*"
+  },
+  "scripts": {
+    "prepack": "bun run build",
+    "build": "bun run clean:dist && bun --bun tsc -p tsconfig.json",
+    "test": "bun --bun tsc -p tsconfig.test.json --noEmit && bun test test",
+    "clean": "bun -e \"import { rmSync } from 'node:fs'; for (const dir of ['dist', 'dist-test']) rmSync(dir, { recursive: true, force: true });\"",
+    "clean:dist": "bun -e \"import { rmSync } from 'node:fs'; rmSync('dist', { recursive: true, force: true });\""
+  },
+  "engines": {
+    "bun": ">=1.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "ferrari-296-evo",
+  "name": "Ferrari 296 Evo",
+  "tagline": "Dark graphite with orange-red accents.",
+  "description": "Ferrari 296 Evo uses orange-red accents on near-black graphite. It has dark and light palettes and a wallpaper, with custom styling for the composer and model picker.",
+  "author": {
+    "github": "Celestial-0",
+    "url": "https://github.com/Celestial-0"
+  },
+  "tags": ["dark", "light-variant", "custom-css", "artwork"],
+  "license": "MIT",
+  "artwork": {
+    "file": "background.jpg",
+    "source": "Supplied with the Ferrari 296 Evo theme; original artist and source not recorded.",
+    "license": "Redistribution permission unverified"
+  },
+  "createdAt": "2026-12-05"
+}

@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "red-dragon-emperor",
+  "name": "Red Dragon Emperor",
+  "tagline": "Dark plum with crimson-rose accents.",
+  "description": "Boosted Crimson Scale Mail uses plum-black panels and crimson-rose accents in dark and light mode. It has frosted glass popovers and Boosted Gear styling for the model picker.",
+  "author": {
+    "github": "Celestial-0",
+    "url": "https://github.com/Celestial-0"
+  },
+  "tags": [
+    "dark",
+    "light-variant",
+    "glass",
+    "custom-css",
+    "artwork"
+  ],
+  "license": "MIT",
+  "artwork": {
+    "file": "background.png",
+    "source": "Custom Red Dragon Emperor wallpaper",
+    "license": "Personal / fan-art desktop customization"
+  },
+  "compatibility": {
+    "t3CodeVersion": "latest"
+  },
+  "createdAt": "2026-12-03"
+}

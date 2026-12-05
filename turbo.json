@@ -1,0 +1,44 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "tasks": {
+    "//#prepare:marketplace": {
+      "dependsOn": ["@t3-shades/core#build"],
+      "env": ["T3_SHADES_REPO", "T3_SHADES_SOURCE_REVISION"],
+      "inputs": ["shades/**", "scripts/marketplace/prepare-marketplace.ts", "apps/web/lib/core/catalog/catalog-types.ts", "package.json", "bun.lock", ".gitattributes"],
+      "outputs": ["registry/index.json", "apps/web/public/marketplace/**"]
+    },
+    "build": {
+      "dependsOn": ["^build", "clean:dist"],
+      "outputs": ["dist/**", ".next/**", "!.next/cache/**"]
+    },
+    "clean:dist": {
+      "cache": false,
+      "inputs": ["package.json"]
+    },
+    "@t3-shades/web#build": {
+      "dependsOn": ["^build", "//#prepare:marketplace"],
+      "inputs": ["$TURBO_DEFAULT$", "!public/marketplace/**", "$TURBO_ROOT$/shades/**", "$TURBO_ROOT$/registry/**", "$TURBO_ROOT$/scripts/marketplace/prepare-marketplace.ts", "$TURBO_ROOT$/scripts/marketplace/palette-tokens.mjs", "$TURBO_ROOT$/package.json"],
+      "outputs": [".next/**", "!.next/cache/**", "!.next/node_modules/**", "out/**"],
+      "env": ["NEXT_PUBLIC_BASE_PATH", "NEXT_PUBLIC_SITE_URL", "T3_SHADES_REPO", "T3_SHADES_SOURCE_REVISION"]
+    },
+    "test": {
+      "dependsOn": ["build"],
+      "outputs": ["dist-test/**"]
+    },
+    "@t3-shades/web#test": {
+      "dependsOn": ["build"],
+      "outputs": []
+    },
+    "lint": {
+      "dependsOn": ["^build"]
+    },
+    "typecheck": {
+      "dependsOn": ["^build"]
+    },
+    "dev": {
+      "dependsOn": ["^build"],
+      "cache": false,
+      "persistent": true
+    }
+  }
+}

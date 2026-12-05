@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "ken-kaneki-blood",
+  "name": "Ken Kaneki Blood",
+  "tagline": "Blood-red accents on black.",
+  "description": "Ken Kaneki Blood has a black and red palette with a wallpaper. Custom CSS styles the composer, banners and Settings switches. There is no light palette.",
+  "author": {
+    "github": "Celestial-0",
+    "url": "https://github.com/Celestial-0"
+  },
+  "tags": ["dark", "custom-css", "artwork"],
+  "license": "MIT",
+  "artwork": {
+    "file": "background.jpg",
+    "source": "Supplied with the Ken Kaneki Blood theme; original artist and source not recorded.",
+    "license": "Redistribution permission unverified"
+  },
+  "createdAt": "2026-12-05"
+}

@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "spider-man-2099-amoled",
+  "name": "Spider-Man 2099 Amoled",
+  "tagline": "Spider-Man 2099 in black and red.",
+  "description": "The AMOLED-style version of Spider-Man 2099 uses black panels and red accents. It also has a light palette and a wallpaper, with custom styling for the composer and model picker.",
+  "author": {
+    "github": "Celestial-0",
+    "url": "https://github.com/Celestial-0"
+  },
+  "tags": ["dark", "light-variant", "custom-css", "artwork"],
+  "license": "MIT",
+  "artwork": {
+    "file": "background.jpg",
+    "source": "Supplied with the Spider-Man 2099 Amoled theme; original artist and source not recorded.",
+    "license": "Redistribution permission unverified"
+  },
+  "createdAt": "2026-12-05"
+}

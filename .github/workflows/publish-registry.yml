@@ -1,0 +1,134 @@
+name: Publish Static Marketplace
+
+on:
+  workflow_call:
+    inputs:
+      source_sha:
+        required: true
+        type: string
+      approval_run_id:
+        required: true
+        type: string
+  # A deliberate retry for the initial release or a failed post-merge publication.
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: "Exact current main SHA (leave empty to use the selected main revision)"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: publish-registry-main
+  cancel-in-progress: false
+
+jobs:
+  authorize:
+    name: Authorize exact source publication
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      source: ${{ steps.authorize.outputs.source }}
+    steps:
+      - name: Checkout trusted publication policy
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+
+      - name: Check approval authority and current merged source
+        id: authorize
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_SHA: ${{ inputs.source_sha || github.sha }}
+          APPROVAL_RUN_ID: ${{ inputs.approval_run_id }}
+        run: bun scripts/publishing/publication-policy-github.ts
+
+  build-registry:
+    name: Validate and build static marketplace
+    needs: [authorize]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      pages: read
+    steps:
+      - name: Checkout exact trusted source revision
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.authorize.outputs.source }}
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      # Read existing Pages metadata; do not enable or reconfigure hosting from CI.
+      - name: Read GitHub Pages base path
+        id: pages
+        uses: actions/configure-pages@v5
+
+      - name: Build, test, lint, typecheck, validate bundles and verify exported bytes
+        env:
+          NEXT_PUBLIC_BASE_PATH: ${{ steps.pages.outputs.base_path }}
+          NEXT_PUBLIC_SITE_URL: ${{ steps.pages.outputs.origin }}
+          T3_SHADES_SOURCE_REVISION: ${{ needs.authorize.outputs.source }}
+          T3_SHADES_REPO: ${{ github.repository }}
+        run: bun run check
+
+      - name: Save the verified static site from this run
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: apps/web/out
+
+  deploy-site:
+    name: Publish verified GitHub Pages artifact
+    needs: [authorize, build-registry]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      contents: read
+      actions: read
+      pages: write
+      id-token: write
+    steps:
+      - name: Checkout trusted publication policy only
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.authorize.outputs.source }}
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+
+      - name: Recheck approval and current source before deployment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_SHA: ${{ needs.authorize.outputs.source }}
+          APPROVAL_RUN_ID: ${{ inputs.approval_run_id }}
+        run: bun scripts/publishing/publication-policy-github.ts
+
+      # Registry and site share this verified artifact; no generated commit is pushed to main.
+      - name: Deploy the verified static site
+        id: deployment
+        uses: actions/deploy-pages@v4

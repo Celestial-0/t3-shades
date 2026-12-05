@@ -1,0 +1,716 @@
+{
+  "schemaVersion": 1,
+  "repository": "Celestial-0/t3-shades",
+  "shadeCount": 12,
+  "shades": [
+    {
+      "id": "blackhole",
+      "name": "Blackhole",
+      "tagline": "Near-black panels with warm orange accents.",
+      "description": "A near-black theme with warm orange accents and a light palette. It includes a wallpaper and custom CSS for the sidebar, composer and popovers.",
+      "author": {
+        "github": "Celestial-0",
+        "url": "https://github.com/Celestial-0"
+      },
+      "tags": [
+        "dark",
+        "light-variant",
+        "custom-css",
+        "artwork"
+      ],
+      "license": "MIT",
+      "artwork": {
+        "file": "background.jpg",
+        "license": "Redistribution permission unverified",
+        "source": "Supplied with the Blackhole theme; original artist and source not recorded."
+      },
+      "createdAt": "2026-12-05",
+      "appearance": "dark",
+      "supportsLightVariant": true,
+      "supportsDarkVariant": true,
+      "hasCss": true,
+      "cssLength": 4361,
+      "isAnimated": false,
+      "hasBackground": true,
+      "backgroundFile": "background.jpg",
+      "backgroundSizeBytes": 299741,
+      "colorRoleCount": 61,
+      "files": {
+        "shade": "shades/blackhole/shade.json",
+        "theme": "shades/blackhole/theme.json",
+        "background": "shades/blackhole/background.jpg"
+      },
+      "sha256": {
+        "theme": "ad1abeb10751e52b0b66b2e1b7107e6438af1923a216c57f521dc75b4fa20193",
+        "background": "49e533c42d07af2303148ddbd24d94808ab00ce29b4b584f6e83e4a1368be6f7"
+      },
+      "swatches": {
+        "base": {
+          "canvas": "oklch(0.137854 0.01075 251.659629)",
+          "surface": "oklch(0.175566 0.019173 255.775372)",
+          "sidebar": "oklch(0.132227 0.011335 250.198907)",
+          "accent": "oklch(0.810428 0.127393 57.037018)",
+          "text": "oklch(0.937564 0.012081 67.678855)",
+          "messageAction": "oklch(0.264285 0.031265 252.771992)"
+        },
+        "light": {
+          "canvas": "oklch(0.936772 0.01142 71.895297)",
+          "surface": "oklch(0.965854 0.007926 73.743956)",
+          "sidebar": "oklch(0.916616 0.014938 70.879053)",
+          "accent": "oklch(0.576213 0.129637 50.730844)",
+          "text": "oklch(0.250223 0.021396 53.962308)",
+          "messageAction": "oklch(0.899983 0.020211 69.976971)"
+        }
+      }
+    },
+    {
+      "id": "doctor-doom",
+      "name": "Doctor Doom",
+      "tagline": "Black panels with an emerald glow.",
+      "description": "Latverian Iron & Eldritch Emerald has high-contrast black and emerald palettes in dark and light mode. Its CSS adds blurred headers and composer surfaces, styled scrollbars and a layered conversation background.",
+      "author": {
+        "github": "Celestial-0",
+        "url": "https://github.com/Celestial-0"
+      },
+      "tags": [
+        "dark",
+        "light-variant",
+        "glass",
+        "custom-css",
+        "artwork"
+      ],
+      "license": "MIT",
+      "artwork": {
+        "file": "background.jpg",
+        "license": "Personal / fan-art desktop customization",
+        "source": "Custom Doctor Doom wallpaper"
+      },
+      "compatibility": {
+        "t3CodeVersion": "latest"
+      },
+      "createdAt": "2026-12-03",
+      "appearance": "dark",
+      "supportsLightVariant": true,
+      "supportsDarkVariant": true,
+      "hasCss": true,
+      "cssLength": 6328,
+      "isAnimated": false,
+      "hasBackground": true,
+      "backgroundFile": "background.jpg",
+      "backgroundSizeBytes": 499152,
+      "colorRoleCount": 61,
+      "files": {
+        "shade": "shades/doctor-doom/shade.json",
+        "theme": "shades/doctor-doom/theme.json",
+        "background": "shades/doctor-doom/background.jpg"
+      },
+      "sha256": {
+        "theme": "feea46eaab00166e071e1642866eafca230f34d3cba6347aed9c808f3e57375e",
+        "background": "2d34f469535c7a0c186285948b35dfba6fe7363b17bc778840920796a88c98c6"
+      },
+      "swatches": {
+        "base": {
+          "canvas": "oklch(0.159557 0.012892 186.583959)",
+          "surface": "oklch(0.193242 0.016488 181.887227)",
+          "sidebar": "oklch(0.154203 0.013866 178.146402)",
+          "accent": "oklch(0.767201 0.188323 152.013542)",
+          "text": "oklch(0.933585 0.014146 155.577975)",
+          "messageAction": "oklch(0.282637 0.033877 170.313153)"
+        },
+        "light": {
+          "canvas": "oklch(0.956244 0.007492 151.888065)",
+          "surface": "oklch(0.97527 0.005783 153.776561)",
+          "sidebar": "oklch(0.935074 0.012623 149.243251)",
+          "accent": "oklch(0.510375 0.127345 151.798446)",
+          "text": "oklch(0.221982 0.027022 161.359506)",
+          "messageAction": "oklch(0.887236 0.025302 152.8389)"
+        }
+      }
+    },
+    {
+      "id": "ferrari-296-evo",
+      "name": "Ferrari 296 Evo",
+      "tagline": "Dark graphite with orange-red accents.",
+      "description": "Ferrari 296 Evo uses orange-red accents on near-black graphite. It has dark and light palettes and a wallpaper, with custom styling for the composer and model picker.",
+      "author": {
+        "github": "Celestial-0",
+        "url": "https://github.com/Celestial-0"
+      },
+      "tags": [
+        "dark",
+        "light-variant",
+        "custom-css",
+        "artwork"
+      ],
+      "license": "MIT",
+      "artwork": {
+        "file": "background.jpg",
+        "license": "Redistribution permission unverified",
+        "source": "Supplied with the Ferrari 296 Evo theme; original artist and source not recorded."
+      },
+      "createdAt": "2026-12-05",
+      "appearance": "dark",
+      "supportsLightVariant": true,
+      "supportsDarkVariant": true,
+      "hasCss": true,
+      "cssLength": 16960,
+      "isAnimated": false,
+      "hasBackground": true,
+      "backgroundFile": "background.jpg",
+      "backgroundSizeBytes": 331111,
+      "colorRoleCount": 61,
+      "files": {
+        "shade": "shades/ferrari-296-evo/shade.json",
+        "theme": "shades/ferrari-296-evo/theme.json",
+        "background": "shades/ferrari-296-evo/background.jpg"
+      },
+      "sha256": {
+        "theme": "fe593a25b4ce9c0d85b8893ab5e4375c48c9eb85e3c8208b4a3c7bf0632f22ad",
+        "background": "57424a1d3e604700b4a4d48a63942fccfd8839668ead3bfeefe1d9c5c533922b"
+      },
+      "swatches": {
+        "base": {
+          "canvas": "oklch(0.13633 0.003043 325.742582)",
+          "surface": "oklch(0.161984 0.003935 345.767135)",
+          "sidebar": "oklch(0.124435 0.003642 325.793614)",
+          "accent": "oklch(0.669251 0.219751 33.158296)",
+          "text": "oklch(0.960398 0.005893 59.650787)",
+          "messageAction": "oklch(0.226758 0.028123 26.867075)"
+        },
+        "light": {
+          "canvas": "oklch(0.968129 0.003426 67.782717)",
+          "surface": "oklch(0.98857 0.001704 67.802367)",
+          "sidebar": "oklch(0.94457 0.00517 67.761595)",
+          "accent": "oklch(0.548394 0.201277 31.694598)",
+          "text": "oklch(0.190829 0.007706 48.295696)",
+          "messageAction": "oklch(0.89601 0.022672 38.328272)"
+        }
+      }
+    },
+    {
+      "id": "gojo-hollow-purple",
+      "name": "Gojo Hollow Purple",
+      "tagline": "Violet accents on black.",
+      "description": "The dark palette puts violet accents on black panels; there is also a light palette. The bundle includes a wallpaper and animated CSS with reduced-motion support.",
+      "author": {
+        "github": "Celestial-0",
+        "url": "https://github.com/Celestial-0"
+      },
+      "tags": [
+        "dark",
+        "light-variant",
+        "animated",
+        "custom-css",
+        "artwork"
+      ],
+      "license": "MIT",
+      "artwork": {
+        "file": "background.png",
+        "license": "Redistribution permission unverified",
+        "source": "Supplied with the Gojo Hollow Purple theme; original artist and source not recorded."
+      },
+      "createdAt": "2026-12-05",
+      "appearance": "dark",
+      "supportsLightVariant": true,
+      "supportsDarkVariant": true,
+      "hasCss": true,
+      "cssLength": 19932,
+      "isAnimated": true,
+      "hasBackground": true,
+      "backgroundFile": "background.png",
+      "backgroundSizeBytes": 1349725,
+      "colorRoleCount": 61,
+      "files": {
+        "shade": "shades/gojo-hollow-purple/shade.json",
+        "theme": "shades/gojo-hollow-purple/theme.json",
+        "background": "shades/gojo-hollow-purple/background.png"
+      },
+      "sha256": {
+        "theme": "09157ce5e8e5ac2937ed4863ec523a309133e4b9e22e3ed54001821b64a00658",
+        "background": "fe219ae39f317cffe2f7ac2721b843db27e9e3cac89899e43dbc6c12198011ae"
+      },
+      "swatches": {
+        "base": {
+          "canvas": "oklch(0 0 0)",
+          "surface": "oklch(0.122122 0.026753 304.538887)",
+          "sidebar": "oklch(0.084369 0.025272 305.827063)",
+          "accent": "oklch(0.715155 0.226387 316.553205)",
+          "text": "oklch(0.956742 0.018049 303.415497)",
+          "messageAction": "oklch(0.226681 0.073512 302.137871)"
+        },
+        "light": {
+          "canvas": "oklch(0.9668 0.012631 306.029995)",
+          "surface": "oklch(0.985053 0.006909 304.244263)",
+          "sidebar": "oklch(0.941129 0.022578 305.59626)",
+          "accent": "oklch(0.519202 0.251058 304.396633)",
+          "text": "oklch(0.194296 0.055846 302.998359)",
+          "messageAction": "oklch(0.904171 0.040172 306.468456)"
+        }
+      }
+    },
+    {
+      "id": "goku-perfected",
+      "name": "Goku Perfected",
+      "tagline": "Cool blue accents on a dark background.",
+      "description": "A dark theme with cool blue accents, a wallpaper and CSS for the conversation background and sidebar. It has no light palette.",
+      "author": {
+        "github": "Celestial-0",
+        "url": "https://github.com/Celestial-0"
+      },
+      "tags": [
+        "dark",
+        "custom-css",
+        "artwork"
+      ],
+      "license": "MIT",
+      "artwork": {
+        "file": "background.jpg",
+        "license": "Redistribution permission unverified",
+        "source": "Supplied with the Goku Perfected theme; original artist and source not recorded."
+      },
+      "createdAt": "2026-12-05",
+      "appearance": "dark",
+      "supportsLightVariant": false,
+      "supportsDarkVariant": true,
+      "hasCss": true,
+      "cssLength": 550,
+      "isAnimated": false,
+      "hasBackground": true,
+      "backgroundFile": "background.jpg",
+      "backgroundSizeBytes": 117835,
+      "colorRoleCount": 51,
+      "files": {
+        "shade": "shades/goku-perfected/shade.json",
+        "theme": "shades/goku-perfected/theme.json",
+        "background": "shades/goku-perfected/background.jpg"
+      },
+      "sha256": {
+        "theme": "ffbe14afcd5bc92e8fdaed32807b393b0eef0d93d4dc6132e090cc2613361dfa",
+        "background": "ec17b578e6ab1699cff8a3251de04816616ad01faeae0b1c29b9db18a445a13a"
+      },
+      "swatches": {
+        "base": {
+          "canvas": "oklch(0.148048 0.014876 256.689072)",
+          "surface": "oklch(0.176177 0.021015 258.314971)",
+          "sidebar": "oklch(0.152462 0.01742 255.5116)",
+          "accent": "oklch(0.823049 0.064419 250.04306)",
+          "text": "oklch(0.923118 0.02301 252.179917)",
+          "messageAction": "oklch(0.289003 0.042716 254.510325)"
+        }
+      }
+    },
+    {
+      "id": "ken-kaneki-blood",
+      "name": "Ken Kaneki Blood",
+      "tagline": "Blood-red accents on black.",
+      "description": "Ken Kaneki Blood has a black and red palette with a wallpaper. Custom CSS styles the composer, banners and Settings switches. There is no light palette.",
+      "author": {
+        "github": "Celestial-0",
+        "url": "https://github.com/Celestial-0"
+      },
+      "tags": [
+        "dark",
+        "custom-css",
+        "artwork"
+      ],
+      "license": "MIT",
+      "artwork": {
+        "file": "background.jpg",
+        "license": "Redistribution permission unverified",
+        "source": "Supplied with the Ken Kaneki Blood theme; original artist and source not recorded."
+      },
+      "createdAt": "2026-12-05",
+      "appearance": "dark",
+      "supportsLightVariant": false,
+      "supportsDarkVariant": true,
+      "hasCss": true,
+      "cssLength": 7876,
+      "isAnimated": false,
+      "hasBackground": true,
+      "backgroundFile": "background.jpg",
+      "backgroundSizeBytes": 227845,
+      "colorRoleCount": 61,
+      "files": {
+        "shade": "shades/ken-kaneki-blood/shade.json",
+        "theme": "shades/ken-kaneki-blood/theme.json",
+        "background": "shades/ken-kaneki-blood/background.jpg"
+      },
+      "sha256": {
+        "theme": "1599cb2a96597aeea541b546eb365f9eec7b58b1ce40261eb7e99224129d89eb",
+        "background": "bcccbfd91f352c02c03acdc656cea7ac70e0718cfbd54d44f2b3000be62cd631"
+      },
+      "swatches": {
+        "base": {
+          "canvas": "oklch(0 0 0)",
+          "surface": "oklch(0.112583 0.017675 354.279519)",
+          "sidebar": "oklch(0.053171 0.021819 29.23388)",
+          "accent": "oklch(0.646238 0.239551 24.145749)",
+          "text": "oklch(0.942951 0.011999 10.999914)",
+          "messageAction": "oklch(0.179768 0.047512 6.664665)"
+        }
+      }
+    },
+    {
+      "id": "red-dragon-emperor",
+      "name": "Red Dragon Emperor",
+      "tagline": "Dark plum with crimson-rose accents.",
+      "description": "Boosted Crimson Scale Mail uses plum-black panels and crimson-rose accents in dark and light mode. It has frosted glass popovers and Boosted Gear styling for the model picker.",
+      "author": {
+        "github": "Celestial-0",
+        "url": "https://github.com/Celestial-0"
+      },
+      "tags": [
+        "dark",
+        "light-variant",
+        "glass",
+        "custom-css",
+        "artwork"
+      ],
+      "license": "MIT",
+      "artwork": {
+        "file": "background.png",
+        "license": "Personal / fan-art desktop customization",
+        "source": "Custom Red Dragon Emperor wallpaper"
+      },
+      "compatibility": {
+        "t3CodeVersion": "latest"
+      },
+      "createdAt": "2026-12-03",
+      "appearance": "dark",
+      "supportsLightVariant": true,
+      "supportsDarkVariant": true,
+      "hasCss": true,
+      "cssLength": 15462,
+      "isAnimated": false,
+      "hasBackground": true,
+      "backgroundFile": "background.png",
+      "backgroundSizeBytes": 2138663,
+      "colorRoleCount": 61,
+      "files": {
+        "shade": "shades/red-dragon-emperor/shade.json",
+        "theme": "shades/red-dragon-emperor/theme.json",
+        "background": "shades/red-dragon-emperor/background.png"
+      },
+      "sha256": {
+        "theme": "afbcb1f5f44d01f84298d7d660f26d7e28fd38c38a53595658684902262d9c74",
+        "background": "ad12551610aaa1b81e6d1128548cee8a8c6cb7b741e41234511888a350770f30"
+      },
+      "swatches": {
+        "base": {
+          "canvas": "oklch(0.139862 0.027322 313.310348)",
+          "surface": "oklch(0.159977 0.036722 314.637896)",
+          "sidebar": "oklch(0.131772 0.026173 312.482122)",
+          "accent": "oklch(0.681729 0.211404 12.940159)",
+          "text": "oklch(0.947896 0.014515 350.096319)",
+          "messageAction": "oklch(0.222527 0.053959 327.198926)"
+        },
+        "light": {
+          "canvas": "oklch(0.973123 0.007927 357.795999)",
+          "surface": "oklch(0.987286 0.006894 354.788997)",
+          "sidebar": "oklch(0.954764 0.011462 357.002302)",
+          "accent": "oklch(0.527896 0.201104 16.532684)",
+          "text": "oklch(0.198528 0.041168 356.753547)",
+          "messageAction": "oklch(0.9132 0.02438 358.317077)"
+        }
+      }
+    },
+    {
+      "id": "sasuke-amoled",
+      "name": "Sasuke Amoled",
+      "tagline": "Violet accents on an AMOLED-style black palette.",
+      "description": "Black panels with violet accents and custom CSS for the sidebar, composer and popovers. A wallpaper is included; this theme has no light palette.",
+      "author": {
+        "github": "Celestial-0",
+        "url": "https://github.com/Celestial-0"
+      },
+      "tags": [
+        "dark",
+        "custom-css",
+        "artwork"
+      ],
+      "license": "MIT",
+      "artwork": {
+        "file": "background.jpg",
+        "license": "Redistribution permission unverified",
+        "source": "Supplied with the Sasuke Amoled theme; original artist and source not recorded."
+      },
+      "createdAt": "2026-12-05",
+      "appearance": "dark",
+      "supportsLightVariant": false,
+      "supportsDarkVariant": true,
+      "hasCss": true,
+      "cssLength": 3139,
+      "isAnimated": false,
+      "hasBackground": true,
+      "backgroundFile": "background.jpg",
+      "backgroundSizeBytes": 53210,
+      "colorRoleCount": 61,
+      "files": {
+        "shade": "shades/sasuke-amoled/shade.json",
+        "theme": "shades/sasuke-amoled/theme.json",
+        "background": "shades/sasuke-amoled/background.jpg"
+      },
+      "sha256": {
+        "theme": "897b8124bda220e032f7e8c8cee1db343b722bac5cf9cd2b500f6725333e3f9d",
+        "background": "cce975f841b182ba6bbef57a70e08536bb2d6ba35234ea7ea1d06da9158c0665"
+      },
+      "swatches": {
+        "base": {
+          "canvas": "oklch(0 0 0)",
+          "surface": "oklch(0.129058 0.015041 301.482344)",
+          "sidebar": "oklch(0.091645 0.014142 301.874908)",
+          "accent": "oklch(0.669861 0.20528 299.174949)",
+          "text": "oklch(0.952659 0.009542 299.237909)",
+          "messageAction": "oklch(0.203198 0.040204 301.351073)"
+        }
+      }
+    },
+    {
+      "id": "skirk",
+      "name": "Skirk",
+      "tagline": "Deep indigo with cool blue accents.",
+      "description": "Skirk has a dark indigo palette with cool blue accents and a light palette too. It includes a wallpaper and animated custom styling with reduced-motion support.",
+      "author": {
+        "github": "Celestial-0",
+        "url": "https://github.com/Celestial-0"
+      },
+      "tags": [
+        "dark",
+        "light-variant",
+        "animated",
+        "custom-css",
+        "artwork"
+      ],
+      "license": "MIT",
+      "artwork": {
+        "file": "background.jpg",
+        "license": "Redistribution permission unverified",
+        "source": "Supplied with the Skirk theme; original artist and source not recorded."
+      },
+      "createdAt": "2026-12-05",
+      "appearance": "dark",
+      "supportsLightVariant": true,
+      "supportsDarkVariant": true,
+      "hasCss": true,
+      "cssLength": 42134,
+      "isAnimated": true,
+      "hasBackground": true,
+      "backgroundFile": "background.jpg",
+      "backgroundSizeBytes": 310030,
+      "colorRoleCount": 61,
+      "files": {
+        "shade": "shades/skirk/shade.json",
+        "theme": "shades/skirk/theme.json",
+        "background": "shades/skirk/background.jpg"
+      },
+      "sha256": {
+        "theme": "166f8910a212bf1da597be254ebd048e692b4d4dc263d4a8eff5cea660047966",
+        "background": "a7f395e20c0c680666b4e68b7e1570a7b8ec7de2f2d11ae04f6c106ceba3ea98"
+      },
+      "swatches": {
+        "base": {
+          "canvas": "oklch(0.138851 0.033005 281.213238)",
+          "surface": "oklch(0.163684 0.043206 280.512507)",
+          "sidebar": "oklch(0.12476 0.03098 280.933416)",
+          "accent": "oklch(0.719096 0.14556 271.513546)",
+          "text": "oklch(0.958003 0.020192 279.937029)",
+          "messageAction": "oklch(0.31477 0.106731 276.95513)"
+        },
+        "light": {
+          "canvas": "oklch(0.959972 0.012058 281.082404)",
+          "surface": "oklch(0.982774 0.006715 277.165272)",
+          "sidebar": "oklch(0.947772 0.014909 277.847902)",
+          "accent": "oklch(0.498205 0.203957 271.725655)",
+          "text": "oklch(0.210369 0.05273 277.651638)",
+          "messageAction": "oklch(0.498205 0.203957 271.725655)"
+        }
+      }
+    },
+    {
+      "id": "spider-man-2099",
+      "name": "Spider-Man 2099",
+      "tagline": "Red accents against dark navy.",
+      "description": "Dark navy panels and red accents, with a light palette available too. The bundle includes a wallpaper and custom CSS animation with reduced-motion support.",
+      "author": {
+        "github": "Celestial-0",
+        "url": "https://github.com/Celestial-0"
+      },
+      "tags": [
+        "dark",
+        "light-variant",
+        "animated",
+        "custom-css",
+        "artwork"
+      ],
+      "license": "MIT",
+      "artwork": {
+        "file": "background.jpg",
+        "license": "Redistribution permission unverified",
+        "source": "Supplied with the Spider-Man 2099 theme; original artist and source not recorded."
+      },
+      "createdAt": "2026-12-05",
+      "appearance": "dark",
+      "supportsLightVariant": true,
+      "supportsDarkVariant": true,
+      "hasCss": true,
+      "cssLength": 20028,
+      "isAnimated": true,
+      "hasBackground": true,
+      "backgroundFile": "background.jpg",
+      "backgroundSizeBytes": 715615,
+      "colorRoleCount": 61,
+      "files": {
+        "shade": "shades/spider-man-2099/shade.json",
+        "theme": "shades/spider-man-2099/theme.json",
+        "background": "shades/spider-man-2099/background.jpg"
+      },
+      "sha256": {
+        "theme": "0fee44d0303b622952d9f84d83adbd53e83f567a885ba2009a1706a1f1904a7b",
+        "background": "72cb9b68a0d57820c686a8827d63a802b0715c1c2cb3468af478f6d62b7f828d"
+      },
+      "swatches": {
+        "base": {
+          "canvas": "oklch(0.139245 0.026948 273.680425)",
+          "surface": "oklch(0.170935 0.035673 274.447452)",
+          "sidebar": "oklch(0.132687 0.025595 272.301434)",
+          "accent": "oklch(0.645846 0.240516 21.417164)",
+          "text": "oklch(0.97017 0.011149 269.550396)",
+          "messageAction": "oklch(0.219381 0.052344 323.933415)"
+        },
+        "light": {
+          "canvas": "oklch(0.976796 0.006725 277.164541)",
+          "surface": "oklch(0.991911 0.003956 286.32729)",
+          "sidebar": "oklch(0.955455 0.012482 271.284559)",
+          "accent": "oklch(0.554549 0.216151 22.236944)",
+          "text": "oklch(0.210269 0.059054 273.160468)",
+          "messageAction": "oklch(0.899631 0.022859 353.187908)"
+        }
+      }
+    },
+    {
+      "id": "spider-man-2099-amoled",
+      "name": "Spider-Man 2099 Amoled",
+      "tagline": "Spider-Man 2099 in black and red.",
+      "description": "The AMOLED-style version of Spider-Man 2099 uses black panels and red accents. It also has a light palette and a wallpaper, with custom styling for the composer and model picker.",
+      "author": {
+        "github": "Celestial-0",
+        "url": "https://github.com/Celestial-0"
+      },
+      "tags": [
+        "dark",
+        "light-variant",
+        "custom-css",
+        "artwork"
+      ],
+      "license": "MIT",
+      "artwork": {
+        "file": "background.jpg",
+        "license": "Redistribution permission unverified",
+        "source": "Supplied with the Spider-Man 2099 Amoled theme; original artist and source not recorded."
+      },
+      "createdAt": "2026-12-05",
+      "appearance": "dark",
+      "supportsLightVariant": true,
+      "supportsDarkVariant": true,
+      "hasCss": true,
+      "cssLength": 18207,
+      "isAnimated": false,
+      "hasBackground": true,
+      "backgroundFile": "background.jpg",
+      "backgroundSizeBytes": 286857,
+      "colorRoleCount": 61,
+      "files": {
+        "shade": "shades/spider-man-2099-amoled/shade.json",
+        "theme": "shades/spider-man-2099-amoled/theme.json",
+        "background": "shades/spider-man-2099-amoled/background.jpg"
+      },
+      "sha256": {
+        "theme": "76ceefd5474ca1ef0c65027ae81035c0e11f1c9520c39c32a2063e92fa969c46",
+        "background": "1b51fdbcbec1bb33d9d143ee183c1dd410689478953254058ed94cf9434bde6e"
+      },
+      "swatches": {
+        "base": {
+          "canvas": "oklch(0 0 0)",
+          "surface": "oklch(0.145558 0.018348 266.777804)",
+          "sidebar": "oklch(0.098178 0.015426 268.115649)",
+          "accent": "oklch(0.654215 0.232135 28.65915)",
+          "text": "oklch(0.967344 0.008285 271.328643)",
+          "messageAction": "oklch(0.211514 0.037092 356.463683)"
+        },
+        "light": {
+          "canvas": "oklch(0.969299 0.00741 260.731574)",
+          "surface": "oklch(0.991155 0.004112 271.370557)",
+          "sidebar": "oklch(0.953365 0.01083 256.695654)",
+          "accent": "oklch(0.532338 0.205087 27.030738)",
+          "text": "oklch(0.205755 0.031923 264.62433)",
+          "messageAction": "oklch(0.889657 0.025859 8.65365)"
+        }
+      }
+    },
+    {
+      "id": "tsaritsa",
+      "name": "Tsaritsa",
+      "tagline": "Navy panels with frosted glass and drifting Cryo stars.",
+      "description": "Frozen Celestia has dark and light palettes with 61 color tokens, frosted glass panels and drifting Cryo stars. The animation supports reduced motion. Custom styling covers the composer, prompt drawer, Settings switches and model picker.",
+      "author": {
+        "github": "Celestial-0",
+        "url": "https://github.com/Celestial-0"
+      },
+      "tags": [
+        "dark",
+        "light-variant",
+        "glass",
+        "animated",
+        "custom-css",
+        "artwork"
+      ],
+      "license": "MIT",
+      "artwork": {
+        "file": "background.jpg",
+        "license": "Personal / fan-art desktop customization",
+        "source": "Custom Tsaritsa wallpaper"
+      },
+      "compatibility": {
+        "t3CodeVersion": "latest"
+      },
+      "createdAt": "2026-12-03",
+      "appearance": "dark",
+      "supportsLightVariant": true,
+      "supportsDarkVariant": true,
+      "hasCss": true,
+      "cssLength": 43448,
+      "isAnimated": true,
+      "hasBackground": true,
+      "backgroundFile": "background.jpg",
+      "backgroundSizeBytes": 664095,
+      "colorRoleCount": 61,
+      "files": {
+        "shade": "shades/tsaritsa/shade.json",
+        "theme": "shades/tsaritsa/theme.json",
+        "background": "shades/tsaritsa/background.jpg"
+      },
+      "sha256": {
+        "theme": "4cf319c4857c3c18b70a88acf8d1f7dbf4d7541b997db34da039ebf65f2b0708",
+        "background": "4b87ecc4d4d717c8f38df09cabefe08fd3d8d1e82cd520295996122768a0a22a"
+      },
+      "swatches": {
+        "base": {
+          "canvas": "oklch(0.193516 0.048414 259.89859)",
+          "surface": "oklch(0.222829 0.051891 258.34495)",
+          "sidebar": "oklch(0.184565 0.046683 260.024369)",
+          "accent": "oklch(0.840263 0.105159 225.94693)",
+          "text": "oklch(0.956017 0.021701 250.212973)",
+          "messageAction": "oklch(0.56139 0.137875 245.958077)"
+        },
+        "light": {
+          "canvas": "oklch(0.957444 0.013746 247.970777)",
+          "surface": "oklch(0.979486 0.007546 241.661627)",
+          "sidebar": "oklch(0.947679 0.014469 244.719329)",
+          "accent": "oklch(0.51972 0.120949 242.476627)",
+          "text": "oklch(0.247605 0.047393 252.358096)",
+          "messageAction": "oklch(0.541608 0.134976 245.978928)"
+        }
+      }
+    }
+  ]
+}
