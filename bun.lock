@@ -17,7 +17,7 @@
     },
     "apps/web": {
       "name": "@t3-shades/web",
-      "version": "0.0.1",
+      "version": "0.0.2",
       "dependencies": {
         "@base-ui/react": "^1.9.0",
         "@hugeicons/core-free-icons": "^4.4.0",
@@ -38,7 +38,6 @@
         "@happy-dom/global-registrator": "^21.0.4",
         "@tailwindcss/postcss": "^4",
         "@testing-library/react": "^16.3.3",
-        "@testing-library/user-event": "^14.6.14",
         "@types/node": "^20",
         "@types/react": "^19",
         "@types/react-dom": "^19",
@@ -53,7 +52,7 @@
     },
     "packages/cli": {
       "name": "t3-shades",
-      "version": "0.0.1",
+      "version": "0.0.2",
       "bin": {
         "t3-shades": "./dist/bin.js",
       },
@@ -66,7 +65,7 @@
     },
     "packages/core": {
       "name": "@t3-shades/core",
-      "version": "0.0.1",
+      "version": "0.0.2",
       "dependencies": {
         "culori": "^4.0.2",
         "sharp": "^0.35.6",
@@ -353,8 +352,6 @@
     "@testing-library/dom": ["@testing-library/dom@10.4.2", "", { "dependencies": { "@babel/code-frame": "^7.10.4", "@babel/runtime": "^7.12.5", "@types/aria-query": "^5.0.1", "aria-query": "5.3.0", "dom-accessibility-api": "^0.5.9", "lz-string": "^1.5.0", "picocolors": "1.1.1", "pretty-format": "^27.0.2" } }, "sha512-yzr2S9HyAIdhz2/6qHgbs665Q7PKVcDF05vsOlHPxG1mo36gKVesdYVeDLnXgfjJ03CrKRk08knc6+E/9m8v2Q=="],
 
     "@testing-library/react": ["@testing-library/react@16.3.3", "", { "dependencies": { "@babel/runtime": "^7.12.5" }, "peerDependencies": { "@testing-library/dom": "^10.0.0", "@types/react": "^18.0.0 || ^19.0.0", "@types/react-dom": "^18.0.0 || ^19.0.0", "react": "^18.0.0 || ^19.0.0", "react-dom": "^18.0.0 || ^19.0.0" }, "optionalPeers": ["@types/react", "@types/react-dom"] }, "sha512-Uo193NgQbPMz6lrrhtRQQFcMC6Re/ELLFbbuVL30WDlZxlpZf9/lMHTAVxPRLw1q1iu9OJmR1c2BLiENRstdBg=="],
-
-    "@testing-library/user-event": ["@testing-library/user-event@14.6.14", "", { "peerDependencies": { "@testing-library/dom": ">=7.21.4" } }, "sha512-N2IuJHrFLa4uEpVzOqMjwoFJ26PLjbEZnX+8ogaDKRcKyKGb5WviZW4IZ1zOQZJzIZGpB0ESkG4QTjJ4ViiYtA=="],
 
     "@ts-morph/common": ["@ts-morph/common@0.29.1", "", { "dependencies": { "minimatch": "^11.0.1", "path-browserify": "^1.0.1", "tinyglobby": "^0.2.14" } }, "sha512-P6hGYQ+taPsxmoY4svs0uFNiaLdOPDE+F5FqTBwoA76x8HmEggQXbEhSo78ZsyrGzUxbQfdr/5P7lHYUHF0r2Q=="],
 

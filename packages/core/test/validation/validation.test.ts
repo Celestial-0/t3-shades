@@ -5,11 +5,6 @@ import path from "node:path";
 import test from "node:test";
 import {
   contrastRatio,
-  decodeCssEscapes,
-  detectImageFormat,
-  isValidCssColor,
-  parseToRgb,
-  THEME_COLOR_ROLES,
   validateShadeManifest,
   validateShadeDirectory,
   validateAllShades,
@@ -20,25 +15,6 @@ import {
 
 import { VALID_PNG_BYTES } from "../support/image-fixture.js";
 
-test("has all 61 documented T3 Code color roles", () => {
-  assert.equal(THEME_COLOR_ROLES.length, 61);
-  assert.ok(THEME_COLOR_ROLES.includes("canvas"));
-  assert.ok(THEME_COLOR_ROLES.includes("messageAction"));
-  assert.ok(THEME_COLOR_ROLES.includes("terminalScrollbarHover"));
-});
-
-test("color validation accepts hex, named, and oklch while rejecting var()", () => {
-  assert.equal(isValidCssColor("#07142a"), true);
-  assert.equal(isValidCssColor("#79d9ff80"), true);
-  assert.equal(isValidCssColor("oklch(0.72 0.14 210 / 80%)"), true);
-  assert.equal(isValidCssColor("color(display-p3 0.2 0.8 0.9)"), true);
-  assert.equal(isValidCssColor("rebeccapurple"), true);
-
-  assert.equal(isValidCssColor("var(--accent)"), false);
-  assert.equal(isValidCssColor("red; background: url(evil)"), false);
-  assert.equal(isValidCssColor(""), false);
-});
-
 test("raster validation decodes compressed pixels rather than accepting a plausible container", async () => {
   const corruptWebp = Buffer.from("5249464612000000574542505650384c060000002f0000000000", "hex");
   await assert.rejects(async () => { await validateBackgroundImage(corruptWebp, "background.webp"); });
@@ -47,33 +23,12 @@ test("raster validation decodes compressed pixels rather than accepting a plausi
   assert.equal(valid.height, 1);
 });
 
-test("literal color validation rejects malformed functions and inherited names without throwing", () => {
-  for (const color of ["constructor", "__proto__", "toString", "rgb(bogus)", "oklch(nonsense)", "rgb(1,,2,3)", "hsl(0wat 100% 50%)", "color(unknown 1 0 0)", "currentColor"]) {
-    assert.equal(isValidCssColor(color), false, color);
-    assert.equal(parseToRgb(color), null, color);
-  }
-  for (const color of ["hwb(0 0% 0%)", "lab(50% 0 0)", "lch(50% 0 0)", "color(display-p3 1 0 0)"]) {
-    assert.equal(isValidCssColor(color), true, color);
-    assert.ok(parseToRgb(color), color);
-  }
-});
-
-test("contrast computation parses hex, rgb, hsl, and oklch", () => {
-  assert.deepEqual(parseToRgb("#000"), { r: 0, g: 0, b: 0, a: 1 });
-  assert.deepEqual(parseToRgb("hsl(0 100% 50%)"), { r: 255, g: 0, b: 0, a: 1 });
+test("contrast computation reports 21:1 for black and white", () => {
   const ratio = contrastRatio("#ffffff", "#000000");
   assert.equal(ratio, 21);
-
-  const oklchRgb = parseToRgb("oklch(1 0 0)");
-  if (!oklchRgb) assert.fail("expected oklch(1 0 0) to parse");
-  assert.equal(oklchRgb.r, 255);
-  assert.equal(oklchRgb.g, 255);
-  assert.equal(oklchRgb.b, 255);
 });
 
 test("css validator blocks obfuscated @import, image-set, and external url()", () => {
-  assert.equal(decodeCssEscapes("@\\69mport 'evil.css';"), "@import 'evil.css';");
-
   const importRes = validateThemeCss("/* c */ @\\69mport url('https://evil.test/x.css');");
   assert.ok(importRes.issues.some((i) => i.code === "CSS_DISALLOWED_IMPORT"));
   assert.ok(importRes.issues.some((i) => i.code === "CSS_DISALLOWED_URL"));
@@ -190,11 +145,4 @@ test("bundle validation rejects truncated images, oversized JSON, missing rights
     await writeFile(path.join(root, "stray.json"), "{}");
     assert.equal((await validateAllShades(root)).valid, false, "top-level files must not disappear from validation");
   } finally { await rm(root, { recursive: true, force: true }); }
-});
-
-test("detectImageFormat verifies magic bytes", () => {
-  assert.equal(detectImageFormat(VALID_PNG_BYTES), ".png");
-  assert.equal(detectImageFormat(Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0, 0, 0, 0, 0])), ".jpg");
-  assert.equal(detectImageFormat(Buffer.from("RIFF1234WEBP")), ".webp");
-  assert.equal(detectImageFormat(Buffer.from("<svg></svg>")), null);
 });

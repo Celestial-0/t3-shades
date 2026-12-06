@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { inspectAutomaticSubmission, type AutomaticSubmission } from "./contribution-policy";
+import { contributionScope, inspectAutomaticSubmission, type AutomaticSubmission } from "./contribution-policy";
 
 const environmentName = "shade-approval";
 const reviewerLogin = "Celestial-0";
@@ -206,7 +206,7 @@ function git(directory: string, ...args: string[]) {
   return execFileSync("git", ["-C", directory, ...args], { encoding: "utf8", stdio: ["pipe", "pipe", "pipe"], maxBuffer: 16 * 1024 * 1024 }).trim();
 }
 
-function inspectCandidate(input: ControllerInput, candidate: Awaited<ReturnType<typeof liveCandidate>>): AutomaticSubmission {
+function fetchCandidate(input: ControllerInput, candidate: Awaited<ReturnType<typeof liveCandidate>>) {
   if (git(input.directory, "rev-parse", "HEAD") !== candidate.base) throw new Error("Trusted checkout must equal live base/current main.");
   // Credentials exist only in this child. Fetch immutable objects, never checkout/import contributor code.
   execFileSync("git", ["-C", input.directory, "fetch", "--no-tags", "--no-recurse-submodules", "origin", `refs/pull/${candidate.number}/head`], {
@@ -215,21 +215,48 @@ function inspectCandidate(input: ControllerInput, candidate: Awaited<ReturnType<
       GIT_CONFIG_VALUE_0: `AUTHORIZATION: basic ${Buffer.from(`x-access-token:${input.token}`).toString("base64")}` },
   });
   if (git(input.directory, "rev-parse", "FETCH_HEAD") !== candidate.head) throw new Error("Fetched PR head changed.");
+}
+
+function hasDeletions(input: ControllerInput, candidate: Awaited<ReturnType<typeof liveCandidate>>) {
+  return Boolean(git(input.directory, "diff", "--name-only", "--no-renames", "--diff-filter=D", candidate.base, candidate.head, "--"));
+}
+
+function inspectCandidate(input: ControllerInput, candidate: Awaited<ReturnType<typeof liveCandidate>>): AutomaticSubmission {
   const submission = inspectAutomaticSubmission({ repository: input.directory, ...candidate, approvals: [] });
   // Deleting or renaming even an optional canonical file requires the manual path.
-  if (git(input.directory, "diff", "--name-only", "--no-renames", "--diff-filter=D", candidate.base, candidate.head, "--")) {
+  if (hasDeletions(input, candidate)) {
     throw new Error("File deletions and renames are outside automatic submission approval.");
   }
   return submission;
 }
 
-export async function prepareSubmission(input: ControllerInput & { source: SourceRevision }): Promise<PreparedSubmission> {
+export function prepareSubmission(input: ControllerInput & { source: SourceRevision }): Promise<PreparedSubmission>;
+export function prepareSubmission(input: ControllerInput & { source: SourceRevision }, options: { skipIneligible: true }): Promise<PreparedSubmission | undefined>;
+export async function prepareSubmission(input: ControllerInput & { source: SourceRevision }, options?: { skipIneligible: true }): Promise<PreparedSubmission | undefined> {
   firstAttempt(input);
   validateSource(input.source);
   await checkController(input);
-  const approval = await readApprovalIdentity(input);
   const candidate = await liveCandidate(input, input.source);
+  fetchCandidate(input, candidate);
+  if (options?.skipIneligible) {
+    const scope = contributionScope({ repository: input.directory, ...candidate });
+    if (scope.category === "maintenance") {
+      const after = await liveCandidate(input, input.source);
+      if (JSON.stringify(candidate) !== JSON.stringify(after)) throw new Error("PR metadata changed during maintenance classification.");
+      // Keep the existing globally required context without granting Shade approval or merging.
+      const status = await api(input)(`/statuses/${candidate.head}`, {
+        state: "success", context: "Shade submission approved",
+        description: "Not required: maintenance PR changes no Shade bundles",
+        target_url: `https://github.com/${input.repository}/actions/runs/${input.controllerRunId}`,
+      }, "POST");
+      if (!positiveId(status?.id)) throw new Error("Maintenance applicability status was not confirmed.");
+      return undefined;
+    }
+    if (scope.category !== "shade" || scope.shadeIds.length !== 1 || hasDeletions(input, candidate) ||
+        candidate.labels.some((label) => label === "override-scope" || label === "override-ownership")) return undefined;
+  }
   const submission = inspectCandidate(input, candidate);
+  const approval = await readApprovalIdentity(input);
   const after = await liveCandidate(input, input.source);
   if (JSON.stringify(candidate) !== JSON.stringify(after)) throw new Error("PR metadata changed during preparation.");
   const currentApproval = await readApprovalIdentity(input);
@@ -254,6 +281,7 @@ export async function mergeSubmission(input: ControllerInput & { prepared: Prepa
   }
   const candidate = await liveCandidate(input, prepared.source);
   sameCandidate(candidate);
+  fetchCandidate(input, candidate);
   const scope = inspectCandidate(input, candidate);
   if (scope.shadeId !== prepared.shadeId || scope.operation !== prepared.operation || !Array.isArray(prepared.files) ||
       JSON.stringify(scope.files) !== JSON.stringify(prepared.files)) throw new Error("Prepared submission scope changed.");

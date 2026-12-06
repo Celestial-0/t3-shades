@@ -103,8 +103,13 @@ if (import.meta.main) {
       token: process.env.GH_TOKEN ?? "", directory: process.cwd(),
     });
     if (!process.env.GITHUB_OUTPUT) throw new Error("GITHUB_OUTPUT is required in CI.");
-    appendFileSync(process.env.GITHUB_OUTPUT, `head=${result.head}\n`);
-    console.log(`Trusted contribution policy passed for ${result.head}: ${result.shadeIds.join(", ") || "maintainer infrastructure"}.`);
+    appendFileSync(process.env.GITHUB_OUTPUT, `head=${result.head}\ncategory=${result.category}\n`);
+    if (process.env.GITHUB_STEP_SUMMARY) {
+      appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## PR category: ${result.category}\n\n${result.category === "maintenance"
+        ? "No Shade bundles changed. Run code checks; Shade validation and submission approval do not apply."
+        : "Shade bundles changed. Run bundle validation and ownership checks; mixed or exceptional submissions require manual maintenance."}\n`);
+    }
+    console.log(`Trusted contribution policy passed for ${result.head}: ${result.category}.`);
   } catch (error) {
     console.error(error instanceof Error ? error.message : "Contribution policy failed closed.");
     process.exitCode = 1;

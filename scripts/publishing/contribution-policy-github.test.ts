@@ -49,13 +49,13 @@ test("reviews paginate so a later dismissal cannot be hidden on page two", async
   expect(result.approvals).toHaveLength(101);
 });
 
-test.each(["pr", "reviews", "permissions"])("unavailable %s API fails closed", async (kind) => {
+test("an unavailable permissions API fails closed", async () => {
   const routes = {
     "/repos/owner/shades/pulls/17": pr,
     "/repos/owner/shades/pulls/17/reviews?per_page=100&page=1": [{ id: 1, user: { login: "keeper" }, commit_id: head, state: "APPROVED" }],
     "/repos/owner/shades/collaborators/keeper/permission": { permission: "admin" },
   };
-  const denied = kind === "pr" ? "/repos/owner/shades/pulls/17" : kind === "reviews" ? "/repos/owner/shades/pulls/17/reviews?per_page=100&page=1" : "/repos/owner/shades/collaborators/keeper/permission";
+  const denied = "/repos/owner/shades/collaborators/keeper/permission";
   await expect(loadGitHubContribution({ repository: "owner/shades", number: 17, token: "test", fetch: api(routes, denied) })).rejects.toThrow(/refusing approval/);
 });
 

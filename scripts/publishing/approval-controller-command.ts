@@ -68,12 +68,17 @@ export async function runApprovalController(input: {
     controllerRunId: Number(env.GITHUB_RUN_ID), controllerAttempt: Number(env.GITHUB_RUN_ATTEMPT) };
   if (input.mode === "prepare") {
     if (!env.GITHUB_EVENT_PATH || !env.GITHUB_STEP_SUMMARY) throw new Error("Event and review summary paths are required.");
-    const prepared = await prepareSubmission({ ...options, source: sourceRevision(JSON.parse(readFileSync(env.GITHUB_EVENT_PATH, "utf8"))) });
+    const prepared = await prepareSubmission({ ...options, source: sourceRevision(JSON.parse(readFileSync(env.GITHUB_EVENT_PATH, "utf8"))) }, { skipIneligible: true });
+    if (!prepared) {
+      appendFileSync(env.GITHUB_STEP_SUMMARY, "## Shade approval: not applicable\n\nThis PR is maintenance or requires manual maintenance. No protected Shade approval, merge or publication was requested.\n");
+      appendFileSync(env.GITHUB_OUTPUT, "eligible=false\n");
+      return;
+    }
     const evidence = encodeEvidence(prepared);
     const summary = reviewSummary(prepared);
     appendFileSync(env.GITHUB_STEP_SUMMARY, summary);
     // Fixed keys, validated hexadecimal SHAs and base64url; no dynamic delimiters or contributor text.
-    appendFileSync(env.GITHUB_OUTPUT, `base=${prepared.base}\nevidence=${evidence}\n`);
+    appendFileSync(env.GITHUB_OUTPUT, `eligible=true\nbase=${prepared.base}\nevidence=${evidence}\n`);
   } else if (input.mode === "merge") {
     const { mergeSha } = await mergeSubmission({ ...options, prepared: decodeEvidence(env.PREPARED_SUBMISSION ?? "") });
     appendFileSync(env.GITHUB_OUTPUT, `merge_sha=${mergeSha}\n`);

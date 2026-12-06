@@ -4,6 +4,7 @@ import type { ThemeAppearance } from "@t3-shades/core"
 import type { CatalogShade } from "@/lib/core/catalog/catalog-types"
 import { assetPath } from "@/lib/core/catalog/asset-path"
 import { Backlight } from "@/components/ui/backlight"
+import { PreviewWorkspace } from "./preview-workspace"
 import { cn } from "@/lib/utils"
 
 /** Fixed read-only illustration. Only prepared literal palettes and raster URLs enter styles. */
@@ -18,7 +19,7 @@ export function ShadePreview({
   className?: string
   captionClassName?: string
 }) {
-  const palette =
+  const swatches =
     appearance === shade.appearance
       ? shade.swatches.base
       : (shade.swatches[appearance] ?? shade.swatches.base)
@@ -26,6 +27,12 @@ export function ShadePreview({
     appearance !== shade.appearance && !shade.swatches[appearance]
       ? shade.appearance
       : appearance
+  const palette = {
+    ...swatches,
+    ...(effectiveAppearance === shade.appearance
+      ? shade.previewColors.base
+      : shade.previewColors[effectiveAppearance]),
+  }
   if (!Object.values(palette).every(isCanonicalOklchColor))
     throw new Error("Preview requires a prepared literal palette")
 
@@ -35,8 +42,31 @@ export function ShadePreview({
     "--card": palette.surface,
     "--card-foreground": palette.text,
     "--sidebar": palette.sidebar,
-    "--sidebar-foreground": palette.text,
     "--primary": palette.accent,
+    "--preview-toolbar": palette.toolbar,
+    "--preview-toolbar-foreground": palette.toolbarForeground,
+    "--preview-toolbar-border": palette.toolbarBorder,
+    "--preview-toolbar-control": palette.toolbarControl,
+    "--preview-toolbar-control-foreground": palette.toolbarControlForeground,
+    "--preview-raised": palette.surfaceRaised,
+    "--preview-overlay": palette.surfaceOverlay,
+    "--preview-composer-outline":
+      effectiveAppearance === "dark"
+        ? "color-mix(in srgb, var(--preview-input) 30%, var(--background))"
+        : palette.toolbarBorder,
+    "--preview-composer-shadow":
+      effectiveAppearance === "dark"
+        ? "inset 0 0.0653cqw color-mix(in srgb, var(--preview-input) 12%, transparent)"
+        : "0 0.5222cqw 1.5666cqw -0.5222cqw #0003",
+    "--preview-muted": palette.textMuted,
+    "--preview-border": palette.border,
+    "--preview-input": palette.input,
+    "--sidebar-foreground": palette.sidebarForeground,
+    "--preview-sidebar-muted": palette.sidebarMutedForeground,
+    "--preview-sidebar-border": palette.sidebarBorder,
+    "--preview-sidebar-control": palette.sidebarControlSurface,
+    "--preview-action": palette.messageAction,
+    "--preview-action-foreground": palette.messageActionForeground,
   } as CSSProperties
 
   return (
@@ -50,70 +80,44 @@ export function ShadePreview({
         >
           <Backlight
             blur={16}
-            className="h-full opacity-30 [&>div]:h-full [&>svg]:absolute"
+            className="h-full opacity-15 [&>div]:h-full [&>svg]:absolute"
           >
             <div className="h-full rounded-lg bg-primary" />
           </Backlight>
         </div>
         <div
-          aria-label={`${shade.name}, ${appearance} palette illustration`}
+          aria-label={`${shade.name}, ${appearance} palette illustration of the T3 Code new-thread screen`}
           role="img"
           className={cn(
-            "overflow-hidden rounded-lg text-foreground",
+            "@container/preview relative aspect-[1532/850] overflow-hidden rounded-lg border border-foreground/15 text-foreground",
             effectiveAppearance === "dark"
               ? "bg-palette-dark-underlay"
               : "bg-palette-light-underlay"
           )}
           style={previewStyle}
         >
-          <div className="flex items-center justify-between gap-2 border-b border-current/15 bg-card px-4 py-3 text-xs text-card-foreground">
-            <span className="font-medium">T3 Code / sample workspace</span>
-            <span className="capitalize">{appearance}</span>
-          </div>
-          <div className="grid min-h-64 grid-cols-[minmax(0,1fr)] sm:min-h-72 sm:grid-cols-[7rem_minmax(0,1fr)]">
-            <aside className="hidden flex-col gap-5 border-r border-current/15 bg-sidebar p-4 text-xs text-sidebar-foreground sm:flex">
-              <span className="font-medium">Workspace</span>
-              <span>Design notes</span>
-              <span className="text-primary">Palette study</span>
-              <span>Local changes</span>
-              <span className="mt-auto">Illustrative project</span>
-            </aside>
-            <div className="relative isolate flex min-w-0 flex-col justify-end gap-4 p-5 sm:p-6">
-              {shade.assets.preview ? (
-                <Image
-                  src={assetPath(shade.assets.preview.path)}
-                  alt=""
-                  fill
-                  sizes="(min-width: 1024px) 500px, 100vw"
-                  className="-z-20 object-cover"
-                />
-              ) : null}
-              <div
-                data-slot="preview-artwork-overlay"
-                className={cn(
-                  "absolute inset-0 -z-10",
-                  shade.assets.preview
-                    ? "bg-linear-to-b from-background/65 from-30% to-background/20"
-                    : "bg-background"
-                )}
+          <PreviewWorkspace>
+            {shade.assets.preview ? (
+              <Image
+                src={assetPath(shade.assets.preview.path)}
+                alt=""
+                fill
+                sizes="(min-width: 1536px) 1000px, (min-width: 1024px) 75vw, 100vw"
+                className="-z-20 object-cover"
               />
-              <div className="space-y-2 text-sm leading-relaxed">
-                <p className="font-medium">A workspace in your colors.</p>
-                <p>Explore the palette, then make it your own in T3 Code.</p>
-              </div>
-              <pre className="overflow-hidden rounded-md border border-current/20 bg-card p-3 text-xs leading-6 text-card-foreground">
-                <code>
-                  <span className="text-primary">const</span>
-                  {' shade = {\n  palette: "'}
-                  {appearance}
-                  {'",\n  workspace: "yours"\n}'}
-                </code>
-              </pre>
-              <div className="rounded-md border border-current/25 bg-card px-3 py-3 text-xs text-card-foreground">
-                Illustrative composer · no messages are sent
-              </div>
-            </div>
-          </div>
+            ) : null}
+            <div
+              data-slot="preview-artwork-overlay"
+              className={cn(
+                "absolute inset-0 -z-10",
+                !shade.assets.preview
+                  ? "bg-background"
+                  : effectiveAppearance === "dark"
+                    ? "bg-background/85"
+                    : "bg-background/90"
+              )}
+            />
+          </PreviewWorkspace>
         </div>
       </div>
       <figcaption

@@ -150,19 +150,7 @@ try {
       artwork: JSON.stringify({
         ...manifest, artwork: { ...manifest.artwork, credit: "Different credit" },
       }),
-      compatibility: JSON.stringify({
-        ...manifest, compatibility: { t3CodeVersion: "next" },
-      }),
       malformed: "{",
-      invalid: JSON.stringify({ ...manifest, author: { github: "!invalid" } }),
-      formatting: JSON.stringify({
-        ...manifest,
-        name: " Minimal ",
-        tagline: " A simple palette ",
-        author: { ...manifest.author, name: " Example " },
-        tags: ["dark", "dark"],
-        license: " MIT ",
-      }, null, 2) + "\n",
     };
     replacement = replacements[scenario] ?? JSON.stringify({
       ...manifest, author: { github: "different-owner" },

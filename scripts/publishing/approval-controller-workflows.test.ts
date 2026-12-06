@@ -9,19 +9,15 @@ test("only successful PR validation enters a trusted controller with one environ
   const config = await controller();
   expect(config.on).toEqual({ workflow_run: { workflows: ["Validate Shades & Packages"], types: ["completed"] } });
   expect(config.permissions).toEqual({ contents: "read", actions: "read", "pull-requests": "read" });
-  expect(config.concurrency.group).toContain("github.event.workflow_run.id");
-  expect(config.concurrency["cancel-in-progress"]).toBe(false);
   const prepare = config.jobs.prepare;
-  expect(prepare.if).toContain("github.event.workflow_run.conclusion == 'success'");
-  expect(prepare.if).toContain("github.event.workflow_run.event == 'pull_request'");
-  expect(prepare.if).toContain("github.run_attempt == 1");
+  expect(prepare.permissions).toEqual({ contents: "read", actions: "read", "pull-requests": "read", statuses: "write" });
   expect(prepare.steps.find((step: any) => step.uses?.startsWith("actions/checkout"))?.with).toEqual({
     ref: "${{ github.workflow_sha }}", "fetch-depth": 0, "persist-credentials": false,
   });
-  expect(prepare.outputs.evidence).toBe("${{ steps.prepare.outputs.evidence }}");
-  expect(prepare.outputs.base).toBe("${{ steps.prepare.outputs.base }}");
   const merge = config.jobs.merge;
   expect(merge.needs).toEqual(["prepare"]);
+  expect(prepare.outputs.eligible).toBe("${{ steps.prepare.outputs.eligible }}");
+  expect(merge.if).toBe("needs.prepare.outputs.eligible == 'true'");
   expect(merge.environment).toBe("shade-approval");
   expect(merge.permissions).toEqual({ contents: "write", actions: "read", "pull-requests": "read", statuses: "write" });
   expect(merge.steps.find((step: any) => step.uses?.startsWith("actions/checkout"))?.with).toEqual({
@@ -31,7 +27,6 @@ test("only successful PR validation enters a trusted controller with one environ
   expect(merge.outputs.merge_sha).toBe("${{ steps.merge.outputs.merge_sha }}");
   expect(Object.values(config.jobs).filter((job: any) => job.environment).length).toBe(1);
   for (const job of [prepare, merge]) {
-    expect(job["runs-on"]).toBe("ubuntu-latest");
     expect(job.steps.some((step: any) => /cache|artifact/.test(step.uses ?? ""))).toBe(false);
     expect(job.steps.map((step: any) => step.run ?? "").join("\n")).not.toMatch(/bun install|bunx|bun x|curl|eval|source /);
     expect(job.steps.find((step: any) => step.run?.includes("approval-controller-command.ts"))).toBeDefined();

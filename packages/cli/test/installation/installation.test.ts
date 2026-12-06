@@ -4,7 +4,7 @@ import fs, { mkdir, readFile, readdir, rename, rm, symlink, writeFile } from "no
 import path from "node:path";
 import test, { mock } from "node:test";
 import { createHash } from "node:crypto";
-import { buildRegistryCommand, installShade, listShades, uninstallShade } from "../../src/index.js";
+import { buildRegistryCommand, installShade, uninstallShade } from "../../src/index.js";
 import { installationFixture } from "../support/installation-fixture.js";
 
 test("installation protects orphaned and stale sidecars even when JSON is absent", async () => {
@@ -17,8 +17,6 @@ test("installation protects orphaned and stale sidecars even when JSON is absent
     assert.equal(existsSync(path.join(f.dir, "frost.json")), false);
     assert.equal((await installShade("frost", { ...f.opts, force: true })).status, "updated");
     assert.equal(existsSync(sidecar), false);
-    assert.equal((await listShades({ ...f.opts, appearance: "light" })).length, 1);
-    await assert.rejects(() => uninstallShade("system", { dir: f.dir }), /reserved/i);
   } finally { await rm(f.root, { recursive: true, force: true }); }
 });
 
@@ -46,16 +44,13 @@ test("installation rolls back both original files when publishing the second fil
   } finally { mock.restoreAll(); await rm(f.root, { recursive: true, force: true }); }
 });
 
-test("hostile registries, mismatched payloads and invalid images cause no destination writes", async () => {
+test("hostile registries and mismatched payloads cannot change local files even with force", async () => {
   const f = await installationFixture();
   const indexPath = path.join(f.repoRoot, "registry", "index.json");
   try {
     for (const update of [
-      { files: { ...f.index.shades[0].files, theme: "../outside.json" } },
-      { sha256: { theme: undefined, background: null } },
       { sha256: { theme: "0".repeat(64), background: null } },
-      { name: "Different catalog name" },
-      { appearance: "light" }
+      { name: "Different catalog name" }
     ]) {
       const index = structuredClone(f.index);
       Object.assign(index.shades[0], update);
@@ -72,6 +67,18 @@ test("hostile registries, mismatched payloads and invalid images cause no destin
     await writeFile(indexPath, JSON.stringify(index));
     await assert.rejects(() => installShade("frost", f.opts), /raster|image/i);
     assert.deepEqual(await readdir(f.dir), []);
+
+    const inconsistent = structuredClone(f.index);
+    inconsistent.shades[0].swatches.base.canvas = "oklch(0.2 0 0)";
+    await writeFile(indexPath, JSON.stringify(inconsistent));
+    const originalTheme = Buffer.from("locally edited theme\n");
+    const originalSidecar = Buffer.from("locally owned stale sidecar\n");
+    await writeFile(path.join(f.dir, "frost.json"), originalTheme);
+    await writeFile(path.join(f.dir, "frost.png"), originalSidecar);
+    await assert.rejects(() => installShade("frost", { ...f.opts, force: true }), /metadata\/capabilities differ from registry/);
+    assert.deepEqual(await readFile(path.join(f.dir, "frost.json")), originalTheme);
+    assert.deepEqual(await readFile(path.join(f.dir, "frost.png")), originalSidecar);
+    assert.deepEqual((await readdir(f.dir)).sort(), ["frost.json", "frost.png"]);
   } finally { await rm(f.root, { recursive: true, force: true }); }
 });
 

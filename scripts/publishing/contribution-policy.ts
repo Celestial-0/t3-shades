@@ -19,12 +19,27 @@ export interface ContributionRequest {
 
 export interface ContributionDecision {
   allowed: boolean;
+  category?: "maintenance" | "shade" | "mixed";
   shadeIds: string[];
   errors: string[];
 }
 
 function git(repository: string, ...args: string[]): Buffer {
   return execFileSync("git", ["-C", repository, ...args], { maxBuffer: 16 * 1024 * 1024 });
+}
+
+/** Classify both sides of renames/deletions from immutable objects, never labels. */
+export function contributionScope(input: Pick<ContributionRequest, "repository" | "base" | "head">) {
+  if (!/^[a-f0-9]{40}$/.test(input.base) || !/^[a-f0-9]{40}$/.test(input.head)) throw new Error("Base and head must be immutable commit SHAs.");
+  const mergeBase = git(input.repository, "merge-base", input.base, input.head).toString().trim();
+  if (mergeBase !== input.base) throw new Error("PR is behind the current base; merge the latest base and obtain new approval.");
+  const files = git(input.repository, "diff", "--name-only", "--no-renames", "-z", input.base, input.head, "--")
+    .toString().split("\0").filter(Boolean);
+  const isShade = (file: string) => file === "shades" || file.startsWith("shades/");
+  const hasShades = files.some(isShade);
+  const category = !hasShades ? "maintenance" : files.every(isShade) ? "shade" : "mixed";
+  const shadeIds = [...new Set(files.filter((file) => file.startsWith("shades/")).map((file) => file.split("/")[1]!))].sort();
+  return { category, files, shadeIds } as const;
 }
 
 interface TreeEntry { object: string; size: number }
@@ -60,9 +75,8 @@ function owner(repository: string, tree: Map<string, TreeEntry>, id: string): st
 /** Inspect immutable Git objects only; never import, check out or follow contributor files. */
 function evaluate(input: ContributionRequest): ContributionDecision {
   const errors: string[] = [];
-  if (!/^[a-f0-9]{40}$/.test(input.base) || !/^[a-f0-9]{40}$/.test(input.head)) throw new Error("Base and head must be immutable commit SHAs.");
-  const mergeBase = git(input.repository, "merge-base", input.base, input.head).toString().trim();
-  if (mergeBase !== input.base) throw new Error("PR is behind the current base; merge the latest base and obtain new approval.");
+  const { category, files: changed, shadeIds } = contributionScope(input);
+  if (category === "maintenance") return { allowed: true, category, shadeIds, errors };
   const latest = new Map<string, MaintainerApproval>();
   for (const approval of input.approvals) {
     if (approval.state !== "COMMENTED" && approval.state !== "PENDING") latest.set(approval.login.toLowerCase(), approval);
@@ -73,9 +87,6 @@ function evaluate(input: ContributionRequest): ContributionDecision {
   );
   const scopeOverride = approved && input.labels.includes("override-scope");
   const ownershipOverride = approved && input.labels.includes("override-ownership");
-  const changed = git(input.repository, "diff", "--name-only", "--no-renames", "-z", input.base, input.head, "--")
-    .toString().split("\0").filter(Boolean);
-  const shadeIds = [...new Set(changed.filter((file) => file.startsWith("shades/")).map((file) => file.split("/")[1]!))].sort();
   const originalTree = shadeTree(input.repository, input.base);
   const proposedTree = shadeTree(input.repository, input.head);
   if (!scopeOverride && (shadeIds.length !== 1 || changed.some((file) => !file.startsWith("shades/")))) {
@@ -91,7 +102,7 @@ function evaluate(input: ContributionRequest): ContributionDecision {
       errors.push(`Attribution: shades/${id} cannot reassign its original owner without approval.`);
     }
   }
-  return { allowed: errors.length === 0, shadeIds, errors };
+  return { allowed: errors.length === 0, category, shadeIds, errors };
 }
 
 export function checkContribution(input: ContributionRequest): ContributionDecision {
@@ -118,6 +129,7 @@ export function inspectAutomaticSubmission(input: ContributionRequest): Automati
   }
   const decision = checkContribution({ ...input, approvals: [] });
   if (!decision.allowed) throw new Error(decision.errors.join("\n"));
+  if (decision.category !== "shade") throw new Error("Automatic submissions require changes to exactly one Shade and no infrastructure.");
   const shadeId = decision.shadeIds[0]!;
   const original = shadeTree(input.repository, input.base);
   const proposed = shadeTree(input.repository, input.head);

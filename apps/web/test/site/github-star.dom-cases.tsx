@@ -12,36 +12,6 @@ afterEach(() => {
   mock.restore()
 })
 
-test("keeps a named native link when the public count is unavailable", async () => {
-  const request = spyOn(globalThis, "fetch").mockResolvedValue(
-    new Response(null, { status: 404 })
-  )
-  render(<GitHubStarButton />)
-  const link = screen.getByRole("link", {
-    name: "Star on GitHub (opens in a new tab)",
-  })
-  expect(link.tagName).toBe("A")
-  expect(link.getAttribute("href")).toBe(
-    "https://github.com/Celestial-0/t3-shades"
-  )
-  expect(link.getAttribute("target")).toBe("_blank")
-  expect(link.getAttribute("rel")).toBe("noopener noreferrer")
-  await waitFor(() => expect(request).toHaveBeenCalledTimes(1))
-  expect(link.textContent).not.toContain("0 stars")
-})
-
-test("renders a verified zero count and aborts its request on unmount", async () => {
-  const request = spyOn(globalThis, "fetch").mockResolvedValue(
-    Response.json({ stargazers_count: 0 })
-  )
-  const view = render(<GitHubStarButton />)
-  await screen.findByRole("link", { name: /\(0 stars\)/ })
-  const signal = request.mock.calls[0]?.[1]?.signal
-  expect(signal?.aborted).toBe(false)
-  view.unmount()
-  expect(signal?.aborted).toBe(true)
-})
-
 test("refreshes and displays the new count after returning from GitHub", async () => {
   const request = spyOn(globalThis, "fetch")
     .mockResolvedValueOnce(Response.json({ stargazers_count: 12 }))

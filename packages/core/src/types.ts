@@ -100,6 +100,25 @@ export interface ShadeSwatches {
   messageAction: string;
 }
 
+/** Additional prepared roles used by the web illustration, outside the registry contract. */
+export interface ShadePreviewColors {
+  toolbar: string;
+  toolbarForeground: string;
+  toolbarBorder: string;
+  toolbarControl: string;
+  toolbarControlForeground: string;
+  surfaceRaised: string;
+  surfaceOverlay: string;
+  textMuted: string;
+  border: string;
+  input: string;
+  sidebarForeground: string;
+  sidebarMutedForeground: string;
+  sidebarBorder: string;
+  sidebarControlSurface: string;
+  messageActionForeground: string;
+}
+
 export interface RegistryEntry {
   id: string;
   name: string;

@@ -1,5 +1,5 @@
 import type { Metadata } from "next"
-import { DM_Sans, JetBrains_Mono } from "next/font/google"
+import { DM_Sans, Inter, JetBrains_Mono } from "next/font/google"
 import localFont from "next/font/local"
 
 import "./globals.css"
@@ -9,6 +9,12 @@ import { cn } from "@/lib/utils"
 const fontBody = DM_Sans({
   subsets: ["latin"],
   variable: "--font-sans",
+  display: "swap",
+})
+
+const fontPreview = Inter({
+  subsets: ["latin"],
+  variable: "--font-preview",
   display: "swap",
 })
 
@@ -102,6 +108,7 @@ export default function RootLayout({
         fontHeading.variable,
         fontLogo.variable,
         fontMono.variable,
+        fontPreview.variable,
         "font-sans",
         fontBody.variable
       )}

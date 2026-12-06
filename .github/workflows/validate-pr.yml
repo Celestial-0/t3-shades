@@ -14,7 +14,8 @@ permissions:
 
 concurrency:
   group: validate-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  # Keep an in-flight two-package release intact; PR builds can still be superseded.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   policy:
@@ -24,16 +25,17 @@ jobs:
     timeout-minutes: 10
     outputs:
       head: ${{ steps.policy.outputs.head }}
+      category: ${{ steps.policy.outputs.category }}
     steps:
       - name: Checkout trusted base policy only
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           fetch-depth: 0
           persist-credentials: false
 
       - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: "1.4.5"
 
@@ -56,18 +58,29 @@ jobs:
       contents: read
     steps:
       - name: Fail closed when the prerequisite policy did not pass
-        if: github.event_name == 'pull_request' && needs.policy.result != 'success'
+        if: github.event_name == 'pull_request' && (needs.policy.result != 'success' || needs.policy.outputs.category == '')
         run: exit 1
 
       # Separate fresh runner. No secrets, write token, persisted credentials or shared caches.
       - name: Checkout checked revision
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.policy.outputs.head || github.sha }}
           persist-credentials: false
 
+      - name: Validate workflow syntax and shell commands
+        run: |
+          tool_dir="$(mktemp -d "$RUNNER_TEMP/actionlint.XXXXXX")"
+          curl --fail --silent --show-error --location \
+            https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz \
+            --output "$tool_dir/actionlint.tar.gz"
+          printf '%s  %s\n' '8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8' "$tool_dir/actionlint.tar.gz" | sha256sum --check
+          tar -xzf "$tool_dir/actionlint.tar.gz" -C "$tool_dir" actionlint
+          command -v shellcheck
+          "$tool_dir/actionlint" -oneline -pyflakes= .github/workflows/*.yml
+
       - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: "1.4.5"
 
@@ -79,9 +92,13 @@ jobs:
           bun run --bun --filter '@t3-shades/core' build
           bun run --bun --filter 't3-shades' build
 
-      - name: Validate sources and regenerate registry before app compilation
+      - name: Validate Shade bundles
+        if: github.event_name == 'push' || needs.policy.outputs.category == 'shade' || needs.policy.outputs.category == 'mixed'
+        run: bun packages/cli/dist/bin.js validate --local
+
+      # App builds still need the current catalog, including on maintenance PRs.
+      - name: Regenerate registry before app compilation
         run: |
-          bun packages/cli/dist/bin.js validate --local
           bun packages/cli/dist/bin.js build
 
       - name: Build packages and apps
@@ -100,3 +117,99 @@ jobs:
 
       - name: Verify static routes and exported download bytes
         run: bun run verify:export
+
+      - name: Prepare and verify exact npm archives
+        if: github.event_name == 'push' && github.repository == 'Celestial-0/t3-shades'
+        run: |
+          bun run pack:cli
+          bun run verify:cli-release
+
+      - name: Save verified npm archives from this revision
+        if: github.event_name == 'push' && github.repository == 'Celestial-0/t3-shades'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: npm-release-${{ github.sha }}
+          path: dist/releases/
+          if-no-files-found: error
+          retention-days: 14
+
+  publish-npm:
+    name: Publish new npm versions
+    needs: [validate]
+    # The PR-only policy ancestor is skipped on pushes; check validation explicitly.
+    if: ${{ !cancelled() && needs.validate.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'Celestial-0/t3-shades' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      published: ${{ steps.publish.outputs.published }}
+    steps:
+      - name: Checkout validated revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.4.5"
+
+      # npm provides OIDC publication; all installs, builds and tests still use Bun.
+      - name: Setup Node and npm for trusted publishing
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+
+      - name: Require an OIDC-capable npm CLI
+        run: bun -e 'const version = Bun.spawnSync(["npm", "--version"]).stdout.toString().trim(); if (!Bun.semver.satisfies(version, ">=11.5.1")) throw new Error("npm " + version + " does not support trusted publishing");'
+
+      - name: Download this run's verified archives
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: npm-release-${{ github.sha }}
+          path: dist/releases/
+
+      # No dependency installation, build or lifecycle scripts on this privileged runner.
+      - name: Publish Core then CLI
+        id: publish
+        run: bun run publish:cli --publish
+
+  verify-npm:
+    name: Verify public npm release
+    needs: [publish-npm]
+    if: ${{ !cancelled() && needs.publish-npm.result == 'success' && needs.publish-npm.outputs.published == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout published revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.4.5"
+
+      - name: Install dependencies without publishing credentials
+        run: bun install --frozen-lockfile
+
+      - name: Download the published archives
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: npm-release-${{ github.sha }}
+          path: dist/releases/
+
+      - name: Build Core for the read-only public verifier
+        run: bun run --bun --filter '@t3-shades/core' build
+
+      - name: Verify npm bytes, latest and public Shade dry-runs
+        run: bun run verify:cli-release --public

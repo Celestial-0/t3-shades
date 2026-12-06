@@ -108,9 +108,10 @@ export function ShadeDetail({ shade }: { shade: CatalogShade }) {
         </div>
       </header>
 
+      <DetailPreview key={shade.id} shade={shade} />
+
       <div className="grid min-w-0 items-start gap-10 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-12">
         <div className="min-w-0 space-y-8">
-          <DetailPreview key={shade.id} shade={shade} />
           {shade.description ? (
             <p className="max-w-prose text-sm leading-7 text-pretty">
               {shade.description}

@@ -14,7 +14,8 @@ import { isDeepStrictEqual } from "node:util";
 import { zipSync, type Zippable } from "fflate";
 import sharp from "sharp";
 import { buildInstallCommand, buildRegistryIndex } from "../../packages/core/src/registry/registry";
-import { validateShadeManifest } from "../../packages/core/src/validation/validate";
+import { validateShadeManifest, validateThemeFile } from "../../packages/core/src/validation/validate";
+import { resolvePreviewColors } from "../../packages/core/src/registry/palette";
 import {
   assertSafeDirectory,
   regularFileInfo,
@@ -172,6 +173,8 @@ export async function prepareMarketplace(
       throw new Error(`Manifest changed during preparation: ${entry.id}`);
     if (hash(themeBytes) !== entry.sha256.theme)
       throw new Error("Theme changed during preparation");
+    const validatedTheme = validateThemeFile(JSON.parse(themeBytes.toString("utf8"))).theme;
+    if (!validatedTheme) throw new Error("Invalid theme during preparation");
     const theme = add(`${entry.id}.json`, themeBytes);
     // Underscores cannot occur in a Shade ID, including on case-insensitive filesystems.
     const manifest = add("_manifest.json", manifestBytes);
@@ -229,6 +232,7 @@ export async function prepareMarketplace(
     );
     const shade: CatalogShade = {
       ...entry,
+      previewColors: resolvePreviewColors(validatedTheme),
       assets: {
         theme,
         manifest,

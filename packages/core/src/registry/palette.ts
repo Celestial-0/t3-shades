@@ -1,5 +1,5 @@
 import { converter, getMode, parse } from "culori";
-import type { RegistryEntry, ShadeSwatches, ThemeAppearance, ThemeColorMap, ThemeFileV1 } from "../types.js";
+import type { RegistryEntry, ShadePreviewColors, ShadeSwatches, ThemeAppearance, ThemeColorMap, ThemeFileV1 } from "../types.js";
 import { isValidCssColor } from "../validation/color.js";
 import defaults from "./palette-defaults.json" with { type: "json" };
 
@@ -59,5 +59,45 @@ export function resolveSwatches(theme: ThemeFileV1): RegistryEntry["swatches"] {
     base: resolvePalette(theme, theme.appearance),
     ...(theme.variants?.light ? { light: resolvePalette(theme, "light", theme.variants.light) } : {}),
     ...(theme.variants?.dark ? { dark: resolvePalette(theme, "dark", theme.variants.dark) } : {})
+  };
+}
+
+/** Same literal-only conversion and variant precedence as registry swatches. Never reads CSS. */
+export function resolvePreviewColors(theme: ThemeFileV1): {
+  base: ShadePreviewColors;
+  light?: ShadePreviewColors;
+  dark?: ShadePreviewColors;
+} {
+  const resolve = (appearance: ThemeAppearance, variant: ThemeColorMap = {}): ShadePreviewColors => {
+    const swatches = resolvePalette(theme, appearance, variant);
+    const muted = appearance === "dark" ? "oklch(0.705 0.015 286.067)" : "oklch(0.552 0.016 285.938)";
+    const border = appearance === "dark" ? "oklch(1 0 0 / 0.1)" : "oklch(0.92 0.004 286.32)";
+    const fallbacks: ShadePreviewColors = {
+      toolbar: swatches.canvas,
+      toolbarForeground: swatches.text,
+      toolbarBorder: border,
+      toolbarControl: swatches.surface,
+      toolbarControlForeground: swatches.text,
+      surfaceRaised: swatches.surface,
+      surfaceOverlay: swatches.surface,
+      textMuted: muted,
+      border,
+      input: border,
+      sidebarForeground: swatches.text,
+      sidebarMutedForeground: muted,
+      sidebarBorder: border,
+      sidebarControlSurface: swatches.surface,
+      messageActionForeground: appearance === "dark" ? defaults.dark.canvas : defaults.light.canvas,
+    };
+    const palette = { ...fallbacks };
+    for (const role of Object.keys(fallbacks) as (keyof ShadePreviewColors)[]) {
+      palette[role] = serializeColor(variant[role] ?? theme.colors[role] ?? fallbacks[role]);
+    }
+    return palette;
+  };
+  return {
+    base: resolve(theme.appearance),
+    ...(theme.variants?.light ? { light: resolve("light", theme.variants.light) } : {}),
+    ...(theme.variants?.dark ? { dark: resolve("dark", theme.variants.dark) } : {}),
   };
 }

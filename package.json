@@ -1,6 +1,6 @@
 {
   "name": "t3-shades-workspace",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "private": true,
   "description": "Community theme hub, validator, and CLI for T3 Code (T3 Shades).",
   "packageManager": "bun@1.4.5",
@@ -23,6 +23,7 @@
     "verify:export": "bun scripts/marketplace/verify-marketplace-export.ts",
     "build:registry": "bun run prepare:marketplace",
     "pack:cli": "bun scripts/packaging/prepare-cli-release.ts",
+    "publish:cli": "bun scripts/packaging/publish-cli-release.ts",
     "verify:cli-release": "bun scripts/packaging/verify-cli-release.ts",
     "check": "bun run build && bun run test && bun run lint && bun run typecheck && bun run validate && bun run verify:export"
   },

@@ -1,5 +1,6 @@
 ## Submit a Shade
 
+- Category: Shade submission (CI derives the actual category from changed paths)
 - Change: `new Shade` / `update` / `deletion` / `maintainer exception`
 - Shade ID: `your-shade-id` (list both IDs for a rename)
 - Display name: `Your Shade Name`
@@ -17,7 +18,7 @@ Merge the latest base branch before requesting review. CI inspects Git blobs usi
 
 Maintainers use separate exception labels:
 
-- `override-scope`: permits reviewed infrastructure, mixed-file or multiple-ID changes. Ownership checks still apply.
+- `override-scope`: permits reviewed mixed-file or multiple-ID changes. Maintenance-only PRs use the maintenance template and need no Shade exception. Ownership checks still apply.
 - `override-ownership`: permits a reviewed non-owner update/deletion or author transfer. Scope checks still apply.
 
 Each exception requires an APPROVED review on the exact current head commit by someone other than the PR author with repository `write`, `maintain` or `admin` permission. A label alone is insufficient. Both labels are required when a PR crosses both boundaries. Neither exception permits symlinks, submodules or malformed ownership manifests.

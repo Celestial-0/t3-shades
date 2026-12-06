@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test"
 
 // Isolate browser globals from gallery tests, which own their HappyDOM window.
-test("detail route DOM, downloads and copy recovery", async () => {
+test("detail rights, safe agent requests and copy recovery", async () => {
   const result = Bun.spawn({
     cmd: [process.execPath, "test", "./test/shade-detail/detail.dom-cases.tsx"],
     cwd: import.meta.dir + "/../..",

@@ -7,7 +7,7 @@ export async function fetchBytes(url: string, maxBytes: number, timeoutMs = 15_0
   const timeout = setTimeout(() => controller.abort(new Error("Download timed out.")), timeoutMs);
   let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
   try {
-    const res = await fetcher(url, { headers: { "User-Agent": "t3-shades-cli/0.0.1" }, signal: controller.signal, redirect: "error" });
+    const res = await fetcher(url, { headers: { "User-Agent": "t3-shades-cli/0.0.2" }, signal: controller.signal, redirect: "error" });
     if (!res.ok) throw new Error(`Failed to download ${url} (HTTP ${res.status}).`);
     const length = res.headers.get("content-length");
     if (length !== null && (!/^\d+$/.test(length) || Number(length) > maxBytes)) throw new Error(`Download exceeds ${maxBytes} byte limit.`);

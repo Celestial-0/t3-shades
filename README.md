@@ -93,7 +93,7 @@ Keep implementation and tests with the feature that owns their behavior, and imp
 
 Core and CLI builds emit JavaScript, declarations, source maps and required JSON into their own `dist` directories. Build Core before a direct CLI build; the root Turbo build handles this order. Each build clears only its package's `dist`, and Turbo runs an uncached `clean:dist` prerequisite before compilation or cache restoration to prevent stale output. Builds preserve `dist-test`; the separate `clean` command removes both output directories.
 
-After building, run `bun pm pack --dry-run --ignore-scripts` inside a package to inspect its contents without creating an archive or running lifecycle scripts. `bun test scripts/packaging/package-build.test.ts` checks direct builds, cold/warm cache restoration and the installed release archives in isolated fixtures.
+After building, run `bun pm pack --dry-run --ignore-scripts` inside a package to inspect its contents without creating an archive or running lifecycle scripts. Release preparation and archive checks run through `bun run pack:cli` and `bun run verify:cli-release`; they also run in release CI. See [TESTING.md](TESTING.md) before adding or reviewing tests.
 
 See [apps/README.md](apps/README.md) for the gallery architecture and [CONTRIBUTING.md](CONTRIBUTING.md) for contribution instructions. Open a GitHub PR or send your complete bundle to a maintainer, who submits it with your original attribution. The marketplace has no accounts, payments or website uploads.
 
@@ -115,25 +115,42 @@ Other static hosts can serve `apps/web/out` with the configured prefix, index ro
 
 ### Release the CLI
 
-Keep `@t3-shades/core` and `t3-shades` at matching versions. From the repository root, prepare and verify the release:
+Pushing to `main` runs **Validate Shades & Packages**, then publishes a new matching stable version of `@t3-shades/core` and `t3-shades` to npm. The workflow validates the full revision before preparing the two archives. A separate GitHub-hosted job verifies and publishes those exact archives with npm trusted publishing (OIDC), without installing dependencies or rebuilding on the publisher. Core is published and confirmed visible before CLI. A final read-only job checks npm and dry-runs the public Shades. GitHub and npm update in sequence; publication is not atomic across the two packages.
+
+Configure a [trusted publisher](https://docs.npmjs.com/trusted-publishers) once in **each** npm package's Settings → Trusted publishing:
+
+- Provider: **GitHub Actions**.
+- Organization or user: **`Celestial-0`**; repository: **`t3-shades`**.
+- Workflow filename: **`validate-pr.yml`** (filename only).
+- Environment name: leave empty; this job does not use a GitHub environment.
+- Allowed actions: enable **`npm publish`** for direct publication.
+
+Publication uses npm trusted publishing through GitHub Actions OIDC; no npm token secret is used. The workflow uses Node 24 and checks that npm is at least 11.5.1 for OIDC. Bun still installs dependencies, builds, packs and tests the workspace. npm only publishes the archives. The workflow file must exist in `.github/workflows/` on GitHub; configuring npm package access is a separate one-time step.
+
+For each new npm release, bump both package versions together (and keep workspace versions and Bun lock metadata aligned), then push once. Both must be stable versions, such as `0.0.2`. Ordinary pushes with an already-published version skip npm publication; changing source files does not overwrite npm versions. Prereleases require a deliberate non-`latest` release process. Existing Shade approval and Pages deployment remain separate from npm publication.
+
+The workflow preserves an in-flight push release when a newer push arrives. Each accepted npm publication has a five-minute window to become publicly visible; only visibility reads are retried. If publication fails after Core succeeds, use **Re-run failed jobs** on the same Actions run within its 14-day artifact retention period. The publisher checks existing Core integrity and publishes only the missing CLI from the saved archives. Conflicting bytes, registry errors and attempts to move `latest` backwards stop publication. If both versions already exist, no archives or tags are changed. If public verification alone fails, rerun that failed job; it does not republish either package.
+
+To prepare and check a release locally:
 
 ```sh
 bun install --frozen-lockfile
 bun run check
 bun run pack:cli
 bun run verify:cli-release
+bun run publish:cli
 ```
 
 `pack:cli` rebuilds Core before CLI and writes verified archives plus `release.json` to the ignored `dist/releases/` directory. It checks package identities, exports, licenses, runtime dependencies and executable metadata. Bun resolves the CLI's `workspace:*` dependency to the matching Core version in the archive. Each package's direct `prepack` hook also rebuilds its output; build Core first when packing CLI directly. The code packages do not include Shade bundles or artwork.
 
-Local verification checks the manifest, archive contents and integrity without network requests. It does not establish public npm or registry availability. Preserve the reviewed archives and confirm npm access and the intended bundle source before publication. For the current `0.0.1` candidate, an authorized maintainer publishes Core first, then CLI:
+`verify:cli-release` checks the manifest, archive contents and integrity without network requests. `publish:cli` defaults to a read-only npm preflight: it reports the packages that would publish and performs no writes. The workflow explicitly uses `publish:cli --publish` after validation. Preserve the reviewed archives and confirm npm access and the intended bundle source before publication. An authorized maintainer can still publish the prepared `0.0.2` archives manually, Core first, then CLI:
 
 ```sh
-bun publish ./dist/releases/t3-shades-core-0.0.1.tgz --access public --tag latest
-bun publish ./dist/releases/t3-shades-0.0.1.tgz --access public --tag latest
+bun publish ./dist/releases/t3-shades-core-0.0.2.tgz --access public --tag latest
+bun publish ./dist/releases/t3-shades-0.0.2.tgz --access public --tag latest
 bun run verify:cli-release --public
 ```
 
-Publish those exact archives without repacking. Public verification is read-only: it checks both exact npm versions, archive integrity, runtime dependency/executable metadata and the CLI's `latest` tag, then dry-runs every configured remote Shade in a disposable destination. All hash, palette and source-validation checks remain mandatory. Advertise availability only after this gate passes for the source users will install from.
+Publish those exact archives without repacking. Public verification is read-only: it checks both exact npm versions, archive integrity, runtime dependency/executable metadata and both `latest` tags, then dry-runs every configured remote Shade in a disposable destination. All hash, palette and source-validation checks remain mandatory. Advertise availability only after this gate passes for the source users will install from.
 
 Source overrides remain available through `--repo`, `--branch`, `T3_SHADES_REPO`, `T3_SHADES_BRANCH` and `T3_SHADES_REGISTRY_URL`. A custom index URL does not rebase asset downloads; use the trusted repository and asset revision matching that index. A branch override alone does not freeze discovery. Verifying an override source does not verify the default source advertised by commands without overrides.

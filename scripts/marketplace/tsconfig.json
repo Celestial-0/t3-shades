@@ -14,7 +14,6 @@
     "prepare-marketplace.test.ts",
     "palette-preparation.test.ts",
     "palette-tokens.mjs",
-    "palette-tokens.test.ts",
     "verify-marketplace-export.ts",
     "verify-marketplace-export.test.ts",
     "test-support/**/*.ts"

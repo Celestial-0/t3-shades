@@ -158,6 +158,10 @@ The normal validator fails on errors; `--strict` also fails on warnings. Fix war
 
 ## Submit a reviewed GitHub PR
 
+CI derives the PR category from immutable changed paths and reports it in the Actions summary. A maintenance PR changes no `shades/` files: code, tests, documentation, dependencies and workflow changes run normal build/test/lint/typecheck checks without a Shade scope exception or protected Shade approval. Explicit bundle validation runs for Shade-only and mixed PRs, and for pushes to main. Code builds still regenerate the existing catalog for the website. Deletions and both sides of a rename count as changed paths; labels and template selections cannot hide a Shade change.
+
+Use the maintenance PR template for maintenance work and the Shade template for submissions. A Shade-only PR changes bundle files; a mixed PR changes both bundles and other files. Mixed changes retain the scope and ownership rules below and cannot enter automatic submission approval.
+
 Once the maintainers confirm the upstream repository, commit only one `shades/<id>/` directory on your branch, push to your fork and open a PR against the upstream base branch. Include the Shade ID, palette/variants and CSS behavior you tested in T3 Code, artwork source/permission/credit, validation output and any remaining warnings.
 
 For a normal community PR:
@@ -174,11 +178,13 @@ The controller verifies the approval and unchanged submission, merges the approv
 
 ### Maintainer exceptions and required checks
 
-`override-scope` permits infrastructure-only changes, mixed infrastructure/Shade changes or multiple Shade IDs. Ownership checks still apply. `override-ownership` permits a nonowner update/deletion or an author transfer, while keeping the one-Shade/no-infrastructure scope rule. A PR crossing both boundaries requires both labels.
+Maintenance-only PRs need neither exception label nor a second maintainer's Shade approval. `override-scope` permits mixed infrastructure/Shade changes or multiple Shade IDs. Ownership checks still apply. `override-ownership` permits a nonowner update/deletion or an author transfer, while keeping the one-Shade/no-infrastructure scope rule. A PR crossing both boundaries requires both labels.
 
 Each override requires an `APPROVED` review of the exact current PR head by someone other than the PR author with `write`, `maintain` or `admin` permission. A label alone, self-approval, a comment, an older-head approval or approval from a read-only collaborator is insufficient. Approve first, then apply the label. If the label is already present, rerun the workflow or remove and reapply it after approval. New commits require fresh current-head approval and another run. Review changes alone do not trigger this workflow. After approval is withdrawn or dismissed, rerun or relabel so the checks reflect the current review state.
 
-Neither label permits symlinks, submodules, malformed manifests or failed bundle validation. Trusted policy inspects immutable Git objects using the current base policy and never executes contributor code. After policy passes, validation runs on a separate read-only runner without write credentials. Maintainers must configure branch protection/rulesets to require `Trusted contribution policy`, `Read-only validation`, `Shade submission approved` and an up-to-date branch for automatic submissions. The approval controller excludes both override labels. Exceptions require a separately configured owner-controlled maintenance path; they cannot obtain automatic approval status. These remote Actions/protection settings have not been configured or verified as part of this local implementation.
+Neither label permits symlinks, submodules, malformed manifests or failed bundle validation. Trusted policy inspects immutable Git objects using the current base policy and never executes contributor code. After policy passes, validation runs on a separate read-only runner without write credentials. Maintainers must configure branch protection/rulesets to require `Trusted contribution policy`, `Read-only validation`, `Shade submission approved` and an up-to-date branch. For a verified maintenance-only PR with successful code checks, the trusted controller marks the legacy `Shade submission approved` context as successful with the description `Not required: maintenance PR changes no Shade bundles`, then exits without an environment approval, merge or publication. This preserves the existing required-check configuration without treating maintenance as a Shade submission. Mixed and other manual-only Shade changes still require the owner-controlled exception path; they do not receive that not-required status. Normal repository review/protection rules continue to apply.
+
+Policy and the controller execute trusted main code. Adopt this routing change once through the repository owner's maintenance path before expecting an existing PR to use it; changing a PR's own policy files does not bootstrap trust. Local checks do not configure repository protection or establish hosted behavior.
 
 ## Release gates
 
@@ -200,8 +206,8 @@ Install the reviewed workflows on the default branch, main, and configure the re
 
 - Enable Actions and squash merging. Keep PR validation read-only and allow the approval workflow its declared job permissions. The supplied workflows use GITHUB_TOKEN and need no personal access token.
 - Create the shade-approval environment with Celestial-0 as its only required reviewer. Allow self-review, disable administrator bypass and restrict deployments to main. Missing or changed environment protection blocks the controller.
-- Require PRs, an up-to-date branch, the Trusted contribution policy and Read-only validation checks, and the Shade submission approved status on main. Bind required evidence to the GitHub Actions integration where supported. The status must apply to the PR head; the controller's own check runs against the default branch. A native PR-review requirement would prevent the sole maintainer from approving their own PRs.
-- Configure infrastructure changes, ownership transfers and other excluded work through a separate owner-controlled maintenance path. Any bypass belongs to the repository owner, never the automation token.
+- Require PRs, an up-to-date branch, the Trusted contribution policy and Read-only validation checks, and the Shade submission approved status on main. The last status means protected approval for an eligible Shade submission, or not required for verified maintenance-only changes. Bind required evidence to the GitHub Actions integration where supported. The status must apply to the PR head; the controller's own check runs against the default branch. A native PR-review requirement would prevent the sole maintainer from approving their own PRs.
+- Keep mixed changes, ownership transfers and other manual-only Shade work on a separate owner-controlled maintenance path. Maintenance-only PRs use code checks and the controller's not-required status. Any exception bypass belongs to the repository owner, never the automation token.
 - Select GitHub Actions as the Pages source. Restrict the github-pages environment to main and leave it without an additional reviewer requirement for one approval total. The workflow reads existing Pages metadata; it does not enable hosting.
 - Check plan and organization support for environment reviewers, required statuses and fork workflows. GitHub may separately require permission to run a first-time contributor's checks.
 

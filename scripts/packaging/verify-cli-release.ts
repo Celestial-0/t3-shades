@@ -24,7 +24,7 @@ export async function verifyPublishedPackages(
   fetcher: (url: string, init?: RequestInit) => Promise<Response> = fetch,
 ) {
   for (const pkg of release.packages) {
-    const references = pkg.name === "t3-shades" ? [pkg.version, "latest"] : [pkg.version];
+    const references = [pkg.version, "latest"];
     for (const reference of references) {
       const url = `https://registry.npmjs.org/${encodeURIComponent(pkg.name)}/${reference}`;
       const metadata = JSON.parse((await fetchBytes(url, 1024 * 1024, 15_000, fetcher)).toString("utf8"));
