@@ -23,7 +23,7 @@ import {
   type ValidationIssue
 } from "@t3-shades/core";
 import { findRepoRoot, resolveThemesDir } from "../paths.js";
-import { applyFileTransaction, snapshotFiles } from "../transaction.js";
+import { prepareFileTransaction } from "../transaction.js";
 
 export interface ValidateCommandResult {
   mode: "all" | "shade" | "theme-file";
@@ -235,11 +235,11 @@ export async function packShade(
     if (backgroundBytes && targetBgName) await writeFile(path.join(stagingDir, targetBgName), backgroundBytes, { flag: "wx" });
     const validation = await validateShadeDirectory(stagingDir);
     if (!validation.valid) throw new Error(`Pack validation failed: ${validation.issues.filter((i) => i.severity === "error").map((i) => i.message).join("; ")}`);
-    const before = await snapshotFiles(outDir, allowedNames);
     const desired = new Map<string, Buffer | null>(allowedNames.map((name) => [name, null]));
     desired.set("theme.json", themeBytes); desired.set("shade.json", manifestBytes);
     if (targetBgName && backgroundBytes) desired.set(targetBgName, backgroundBytes);
-    await applyFileTransaction(outDir, desired, before);
+    const operation = await prepareFileTransaction(outDir, desired);
+    await operation.execute();
     return { id, outDir, backgroundFile: targetBgName, validation: { ...validation, dir: outDir } };
   } finally { await rm(stagingRoot, { recursive: true, force: true }); }
 }

@@ -4,7 +4,7 @@ Schema validation, CSS and raster-image checks, canonical palette extraction and
 
 The package exports its JavaScript and TypeScript declarations from `@t3-shades/core`. Palette extraction requires the included `dist/registry/palette-defaults.json`; image validation uses the declared `sharp` runtime dependency and its platform-specific binaries. Do not distribute only the JavaScript entrypoint.
 
-This package and `t3-shades` retain matching version `0.0.2`. Maintainers prepare both archives with `bun run pack:cli` from the repository root and publish Core before the dependent CLI. The CLI archive resolves its workspace dependency to this release version. See the [repository release instructions](../../README.md#release-the-cli) for isolated verification and the separate public-release checks.
+This package and `t3-shades` retain matching version `0.0.3`. Maintainers prepare both archives with `bun run pack:cli` from the repository root and publish Core before the dependent CLI. The CLI archive resolves its workspace dependency to this release version. See the [repository release instructions](../../README.md#release-the-cli) for isolated verification and the separate public-release checks.
 
 Local package preparation does not establish npm availability or public registry/artwork availability. The MIT license applies to this package's code; separately supplied Shade artwork retains its own rights declarations.
 

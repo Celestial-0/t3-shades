@@ -3,21 +3,14 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
-import { buildRegistryIndex } from "../../packages/core/src/registry/registry";
+import { captureRegistrySources } from "../../packages/core/src/sources/registry";
 import { parseRegistryIndex } from "../../packages/core/src/registry/registry-schema";
 import { unzipSync } from "fflate";
 import type { MarketplaceCatalog } from "../../apps/web/lib/core/catalog/catalog-types";
 import { assetPath } from "../../apps/web/lib/core/catalog/asset-path";
-import {
-  MAX_BACKGROUND_BYTES,
-  MAX_MANIFEST_BYTES,
-  MAX_THEME_BYTES,
-  SHADE_ID_REGEX,
-} from "../../packages/core/src/constants";
-import { readBoundedFile } from "../../packages/core/src/files";
+import { SHADE_ID_REGEX } from "../../packages/core/src/constants";
 import {
   isReservedShadeId,
-  validateAllShades,
   validateShadeManifest,
 } from "../../packages/core/src/validation/validate";
 
@@ -47,49 +40,40 @@ export async function verifyMarketplaceExport(
     )
   )
     throw new Error("Invalid marketplace catalog schema or Shade ID");
-  // The current validated tree supplies membership; generated catalogs cannot omit sources.
-  const validation = await validateAllShades(path.join(root, "shades"));
-  if (!validation.valid)
-    throw new Error(
-      `Invalid source Shades:\n${validation.results
-        .flatMap((result) =>
-          result.issues
-            .filter((issue) => issue.severity === "error")
-            .map(
-              (issue) =>
-                `${result.id}: [${issue.code}] ${issue.path ?? result.dir}: ${issue.message}`,
-            ),
-        )
-        .join("\n")}`,
-    );
-  const sources = new Map(
-    validation.results.map((result) => [result.id, result]),
-  );
   const ids = new Set<string>();
   const duplicates = new Set<string>();
   for (const shade of catalog.shades) {
     if (ids.has(shade.id)) duplicates.add(shade.id);
     ids.add(shade.id);
   }
-  const missing = [...sources.keys()].filter((id) => !ids.has(id)).sort();
-  const unexpected = [...ids].filter((id) => !sources.has(id)).sort();
-  if (missing.length || unexpected.length || duplicates.size)
-    throw new Error(
-      `Catalog/source mismatch: missing=[${missing}], unexpected=[${unexpected}], duplicates=[${[...duplicates].sort()}]`,
-    );
-  const html = await readFile(path.join(out, "index.html"), "utf8");
-  const pages = [html];
-  if (
-    !html.includes("Find your next Shade.") ||
-    !html.includes('id="shade-search"')
-  )
-    throw new Error("Missing prerendered gallery");
-  if (html.includes("srcDoc=") || html.includes("messages-timeline-scroll"))
-    throw new Error("Contributed CSS/HTML reached the gallery");
+  const shades = new Map(catalog.shades.map((shade) => [shade.id, shade]));
+  const pages: string[] = [];
+  let gallery: string | undefined;
+  const readGallery = async () => {
+    if (gallery !== undefined) return gallery;
+    const html = await readFile(path.join(out, "index.html"), "utf8");
+    if (
+      !html.includes("Find your next Shade.") ||
+      !html.includes('id="shade-search"')
+    )
+      throw new Error("Missing prerendered gallery");
+    if (html.includes("srcDoc=") || html.includes("messages-timeline-scroll"))
+      throw new Error("Contributed CSS/HTML reached the gallery");
+    pages.push(html);
+    gallery = html;
+    return html;
+  };
   let verifiedAssets = 0;
-  for (const shade of catalog.shades) {
-    const source = sources.get(shade.id)!;
-    const sourceDirectory = path.join(root, "shades", source.id);
+  // This operation owns fresh source evidence, independent of preparation and its artifacts.
+  // Compare originals while each checked bundle is owned; do not retain all sidecar bytes.
+  const { index: expectedRegistry, checkpoint } = await captureRegistrySources(root, {
+    repository: source.repository ?? process.env.T3_SHADES_REPO,
+    sourceRevision: source.sourceRevision ?? process.env.T3_SHADES_SOURCE_REVISION,
+  }, async ({ validation: source, originals }) => {
+    const shade = shades.get(source.id);
+    // The complete source inventory below diagnoses omissions, aliases and duplicates.
+    if (!shade || duplicates.size) return;
+    const html = await readGallery();
     const expectedFiles = {
       shade: `shades/${source.id}/shade.json`,
       theme: `shades/${source.id}/theme.json`,
@@ -166,53 +150,33 @@ export async function verifyMarketplaceExport(
           `Bundle member differs from individual download: ${asset.filename}`,
         );
     }
-    const manifestBytes = await readBoundedFile(
-      path.join(sourceDirectory, "shade.json"),
-      MAX_MANIFEST_BYTES,
-      sourceDirectory,
-    );
-    if (!Buffer.from(zip[shade.assets.manifest.filename]).equals(manifestBytes))
+    if (!Buffer.from(zip[shade.assets.manifest.filename]).equals(originals.shade))
       throw new Error(
         `Exported manifest differs from source: ${shade.id} (${expectedFiles.shade})`,
-      );
-    let rawManifest: unknown;
-    try {
-      rawManifest = JSON.parse(manifestBytes.toString("utf8"));
-    } catch {
-      throw new Error(
-        `Manifest changed during verification: ${source.id} (${expectedFiles.shade})`,
-      );
-    }
-    const { manifest } = validateShadeManifest(rawManifest, source.id);
-    // Reconcile the later byte snapshot with validation before trusting its metadata.
-    if (!manifest || !isDeepStrictEqual(manifest, source.manifest))
-      throw new Error(
-        `Manifest changed during verification: ${source.id} (${expectedFiles.shade})`,
       );
     const metadata = validateShadeManifest(
       { ...shade, schemaVersion: 1 }, source.id,
     );
-    if (!metadata.manifest || !isDeepStrictEqual(metadata.manifest, manifest))
+    if (!metadata.manifest || !isDeepStrictEqual(metadata.manifest, source.manifest))
       throw new Error(
         `Catalog metadata differs from source: ${source.id} (${expectedFiles.shade})`,
       );
-    const theme = await readBoundedFile(
-      path.join(sourceDirectory, "theme.json"),
-      MAX_THEME_BYTES,
-      sourceDirectory,
-    );
-    if (!Buffer.from(zip[shade.assets.theme.filename]).equals(theme))
+    if (!Buffer.from(zip[shade.assets.theme.filename]).equals(originals.theme))
       throw new Error("Exported theme differs from source");
-    if (shade.assets.background && source.backgroundFile) {
-      const background = await readBoundedFile(
-        path.join(sourceDirectory, source.backgroundFile),
-        MAX_BACKGROUND_BYTES,
-        sourceDirectory,
-      );
-      if (!Buffer.from(zip[shade.assets.background.filename]).equals(background))
+    if (shade.assets.background && originals.background) {
+      if (!Buffer.from(zip[shade.assets.background.filename]).equals(originals.background))
         throw new Error("Exported sidecar differs from source");
     }
-  }
+  });
+  // The current independently captured tree supplies membership, including empty collections.
+  const sources = new Set(expectedRegistry.shades.map((shade) => shade.id));
+  const missing = [...sources].filter((id) => !ids.has(id)).sort();
+  const unexpected = [...ids].filter((id) => !sources.has(id)).sort();
+  if (missing.length || unexpected.length || duplicates.size)
+    throw new Error(
+      `Catalog/source mismatch: missing=[${missing}], unexpected=[${unexpected}], duplicates=[${[...duplicates].sort()}]`,
+    );
+  await readGallery();
   const guide = await readFile(path.join(out, "contribute/index.html"), "utf8");
   if (!guide.includes(`href="${basePath}/"`))
     throw new Error("Contributor guide must link back to the gallery");
@@ -253,11 +217,10 @@ export async function verifyMarketplaceExport(
   const preparedRegistry = await readFile(path.join(root, "apps/web/public/marketplace/registry.json"));
   if (!registryBytes.equals(preparedRegistry)) throw new Error("Export contains a stale published registry");
   const publishedRegistry = parseRegistryIndex(JSON.parse(registryBytes.toString("utf8")));
-  const { index: expectedRegistry } = await buildRegistryIndex(root, {
-    repository: source.repository ?? process.env.T3_SHADES_REPO,
-    sourceRevision: source.sourceRevision ?? process.env.T3_SHADES_SOURCE_REVISION,
-  });
   if (!isDeepStrictEqual(publishedRegistry, expectedRegistry)) throw new Error("Published registry differs from the verified source revision");
+  // Fixed-baseline observation only: no lock, atomic snapshot, exhaustive restored-edit
+  // detection or post-checkpoint guarantee. Publishing still owns revision authority.
+  await checkpoint();
   return {
     shades: catalog.shades.length,
     verifiedAssets,

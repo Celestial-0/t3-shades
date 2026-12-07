@@ -1,6 +1,6 @@
 import { MAX_BACKGROUND_BYTES, MAX_CSS_LENGTH, MAX_REGISTRY_ENTRIES, THEME_COLOR_ROLES } from "../constants.js";
 import { isValidCssColor } from "../validation/color.js";
-import { isPlainObject, validateShadeManifest } from "../validation/validate.js";
+import { isPlainObject, validateShadeManifest } from "../validation/content.js";
 import type { RegistryEntry, RegistryIndex, ShadeSwatches, ValidationIssue } from "../types.js";
 
 export function validateRepository(repository: string): string {

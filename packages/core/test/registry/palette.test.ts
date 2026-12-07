@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { converter, parse } from "culori";
-import { extractSwatches, isValidCssColor, validateThemeFile } from "../../src/index.js";
+import { contrastRatio, extractSwatches, isValidCssColor, parseToRgb, validateThemeFile } from "../../src/index.js";
 
 test("sparse palettes use the base-vega appearance defaults in canonical OKLCH", () => {
   const light = validateThemeFile({ version: 1, name: "Sparse", appearance: "light", colors: { text: "black" } });
@@ -23,6 +23,7 @@ test("source literals round trip through derived OKLCH without clipping P3 or qu
     assert.ok(theme, input);
     const serialized = extractSwatches(theme).base.accent;
     assert.match(serialized, canonical, input);
+    if (input === inputs[1]) assert.equal(serialized, "oklch(0.648574 0.299485 28.958133 / 0.37)");
     const original = toOklch(parse(input)!);
     const restored = toOklch(parse(serialized)!);
     for (const channel of ["l", "c"] as const) {
@@ -34,8 +35,6 @@ test("source literals round trip through derived OKLCH without clipping P3 or qu
       assert.ok(Math.min(difference, 360 - difference) <= 0.0000005, `${input}: hue`);
     }
   }
-  const theme = validateThemeFile({ version: 1, name: "P3", appearance: "dark", colors: { accent: inputs[1] } }).theme!;
-  assert.equal(extractSwatches(theme).base.accent, "oklch(0.648574 0.299485 28.958133 / 0.37)");
 });
 
 test("variant roles inherit base colors before top-level defaults and messageAction follows effective accent only when absent", () => {
@@ -105,6 +104,9 @@ test("canonical OKLCH normalizes hue, achromatic colors, rounding, negative zero
     text: "oklch(0.5 0 0)",
     messageAction: "oklch(0.5 0.1 0)"
   });
+  assert.equal(parseToRgb(result.theme.colors.sidebar!)?.a, 0.9999999);
+  assert.equal(contrastRatio("black", result.theme.colors.sidebar!), null);
+  assert.notEqual(contrastRatio("black", first.base.sidebar), null);
   const canonical = validateThemeFile({ ...result.theme, colors: first.base });
   assert.ok(canonical.theme);
   assert.deepEqual(extractSwatches(canonical.theme), first);
@@ -136,6 +138,31 @@ test("accepted CSS missing channels become finite used values while missing alph
     assert.equal(extractSwatches(result.theme).base.accent, expected, accent);
     assert.equal(result.theme.colors.accent, accent);
   }
+  const literal = "oklch(0 0 0 / none)";
+  const transparentText = validateThemeFile({ version: 1, name: "Missing alpha", appearance: "light", colors: { text: literal, canvas: "white" } });
+  assert.ok(transparentText.theme);
+  const report = transparentText.contrast.find((entry) => entry.pair === "text / canvas");
+  assert.equal(report?.ratio, 1);
+  assert.equal(report?.passed, false);
+  assert.ok(transparentText.issues.some((issue) => issue.code === "LOW_CONTRAST" && issue.severity === "warning"));
+  assert.equal(transparentText.theme.colors.text, literal);
+  const swatches = extractSwatches(transparentText.theme).base;
+  assert.equal(swatches.text, "oklch(0 0 0 / 0)");
+  assert.equal(contrastRatio(swatches.text, swatches.canvas), 1);
+
+  const opaqueText = validateThemeFile({ ...transparentText.theme, colors: { text: "oklch(0 0 0)", canvas: "white" } });
+  assert.ok(opaqueText.theme);
+  assert.equal(opaqueText.contrast.find((entry) => entry.pair === "text / canvas")?.ratio, 21);
+  assert.equal(opaqueText.issues.some((issue) => issue.code === "LOW_CONTRAST"), false);
+
+  const unknownBackdrop = validateThemeFile({ ...transparentText.theme, colors: { text: "white", canvas: literal } });
+  assert.ok(unknownBackdrop.theme);
+  assert.deepEqual(unknownBackdrop.contrast, []);
+  assert.equal(contrastRatio("white", literal), null);
+  assert.equal(extractSwatches(unknownBackdrop.theme).base.canvas, "oklch(0 0 0 / 0)");
+
+  // Completing coordinates before admission would silently expand the accepted format set.
+  assert.equal(validateThemeFile({ ...transparentText.theme, colors: { text: "rgb(none 0 0)" } }).theme, undefined);
 });
 
 test("accepted finite source channels still derive a valid palette when direct conversion overflows", () => {

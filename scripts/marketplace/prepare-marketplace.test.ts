@@ -17,10 +17,10 @@ import { prepareMarketplace } from "./prepare-marketplace";
 
 const sourceRoot = fileURLToPath(new URL("../../", import.meta.url));
 
-test.each(["artwork", "malformed"])("preparation rejects manifest metadata changed after validation and preserves previous artifacts: %s", async (scenario) => {
+async function runInterleaving(scenario: string) {
   const child = Bun.spawn([
     process.execPath,
-    fileURLToPath(new URL("./test-support/manifest-interleaving.fixture.ts", import.meta.url)),
+    fileURLToPath(new URL("./test-support/preparation-interleaving.fixture.ts", import.meta.url)),
     scenario,
   ], { stdout: "pipe", stderr: "pipe" });
   const [stdout, stderr, exitCode] = await Promise.all([
@@ -28,13 +28,31 @@ test.each(["artwork", "malformed"])("preparation rejects manifest metadata chang
   ]);
   expect(stderr).toBe("");
   expect(exitCode).toBe(0);
-  expect(JSON.parse(stdout)).toEqual({
-    injected: true,
-    error: "Manifest changed during preparation: minimal",
-    outputPreserved: true,
-    registryPreserved: true,
-    copiedCurrentManifest: false,
-  });
+  expect(stdout.trim()).toBe("passed");
+}
+
+test("late byte-only manifest drift preserves previous artifacts and a fresh attempt keeps the new originals", async () => {
+  await runInterleaving("manifest-bytes");
+});
+
+test.each(["artwork", "malformed"])("preparation rejects manifest metadata changed after validation and preserves previous artifacts: %s", async (scenario) => {
+  await runInterleaving(scenario);
+});
+
+test.each(["theme-drift", "image-drift"])("preparation refuses persistent valid source interleaving before replacing artifacts: %s", async (scenario) => {
+  await runInterleaving(scenario);
+});
+
+test("preparation derives downloads, ZIPs and preview facts from the same accepted raster", async () => {
+  await runInterleaving("image-accepted");
+});
+
+test("a late change in Shade membership preserves previous marketplace and Registry output", async () => {
+  await runInterleaving("membership");
+});
+
+test.each(["read-failure", "derivative-failure"])("failed source consumption preserves previous marketplace and Registry output: %s", async (scenario) => {
+  await runInterleaving(scenario);
 });
 
 async function fixture(root: string, id: string) {

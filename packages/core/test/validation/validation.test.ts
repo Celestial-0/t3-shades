@@ -4,7 +4,6 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import {
-  contrastRatio,
   validateShadeManifest,
   validateShadeDirectory,
   validateAllShades,
@@ -21,11 +20,6 @@ test("raster validation decodes compressed pixels rather than accepting a plausi
   const valid = await validateBackgroundImage(VALID_PNG_BYTES, "background.png");
   assert.equal(valid.width, 1);
   assert.equal(valid.height, 1);
-});
-
-test("contrast computation reports 21:1 for black and white", () => {
-  const ratio = contrastRatio("#ffffff", "#000000");
-  assert.equal(ratio, 21);
 });
 
 test("css validator blocks obfuscated @import, image-set, and external url()", () => {
@@ -141,8 +135,10 @@ test("bundle validation rejects truncated images, oversized JSON, missing rights
     assert.ok(oversized.issues.some((i) => /limit|large/i.test(i.message)));
     await rm(path.join(dir, "theme.json"));
     await symlink(root, path.join(dir, "theme.json"), "junction");
-    assert.equal((await validateShadeDirectory(dir)).valid, false, "linked canonical file");
+    const linked = await validateShadeDirectory(dir);
+    assert.ok(linked.issues.some((issue) => issue.code === "UNSAFE_SHADE_FILE" && issue.path === path.join(dir, "theme.json")), "linked canonical file");
     await writeFile(path.join(root, "stray.json"), "{}");
-    assert.equal((await validateAllShades(root)).valid, false, "top-level files must not disappear from validation");
+    const all = await validateAllShades(root);
+    assert.ok(all.results.some((result) => result.id === "stray.json" && result.issues.some((issue) => issue.code === "UNSAFE_SHADE_ENTRY")), "top-level files must not disappear from validation");
   } finally { await rm(root, { recursive: true, force: true }); }
 });

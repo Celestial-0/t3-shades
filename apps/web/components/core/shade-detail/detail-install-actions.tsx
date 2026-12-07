@@ -2,18 +2,14 @@
 
 import { useState } from "react"
 import { CopyButton } from "@/components/interior/copy-button"
-import { useAgentPrompt } from "@/hooks/core/shade-detail/use-agent-prompt"
 
 export function DetailInstallActions({
   command,
   agentText,
-  downloadPaths,
 }: {
   command: string
   agentText: string
-  downloadPaths: string[]
 }) {
-  const prompt = useAgentPrompt(agentText, downloadPaths)
   const [copyFailed, setCopyFailed] = useState(false)
 
   return (
@@ -40,7 +36,7 @@ export function DetailInstallActions({
           onError={() => setCopyFailed(true)}
         />
         <CopyButton
-          value={prompt}
+          value={agentText}
           label="Copy for agent"
           copiedLabel="Copied"
           errorLabel="Try again"

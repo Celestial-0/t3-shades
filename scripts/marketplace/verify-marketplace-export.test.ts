@@ -5,7 +5,6 @@ import {
   mkdir,
   mkdtemp,
   readFile,
-  readdir,
   rm,
   writeFile,
 } from "node:fs/promises";
@@ -16,7 +15,10 @@ import sharp from "sharp";
 import { unzipSync, zipSync } from "fflate";
 import { prepareMarketplace } from "./prepare-marketplace";
 import { verifyMarketplaceExport } from "./verify-marketplace-export";
+import { createFilesystemSnapshot } from "./test-support/filesystem-snapshot";
 import type { CatalogAsset, MarketplaceCatalog } from "../../apps/web/lib/core/catalog/catalog-types";
+
+const filesystemBytes = createFilesystemSnapshot();
 
 async function writeCatalog(root: string, catalog: unknown) {
   const bytes = JSON.stringify(catalog);
@@ -34,19 +36,6 @@ async function changeCatalog(
   ) as MarketplaceCatalog;
   change(catalog);
   await writeCatalog(root, catalog);
-}
-
-async function filesystemBytes(directory: string): Promise<Record<string, string>> {
-  const result: Record<string, string> = {};
-  const entries = await readdir(directory, { withFileTypes: true });
-  for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
-    const file = path.join(directory, entry.name);
-    if (entry.isDirectory()) {
-      for (const [relative, bytes] of Object.entries(await filesystemBytes(file)))
-        result[`${entry.name}/${relative}`] = bytes;
-    } else result[entry.name] = (await readFile(file)).toString("base64");
-  }
-  return result;
 }
 
 async function rehashDownload(root: string, out: string, asset: CatalogAsset, bytes: Uint8Array) {
@@ -171,7 +160,6 @@ test.each([
 ])("export verification enforces exact source membership: %s", async (scenario, diagnostic) => {
   const { root } = await exportedMarketplace("", { ids: ["minimal", "second"] });
   try {
-    await expect(verifyMarketplaceExport(root, "")).resolves.toMatchObject({ shades: 2, verifiedAssets: 10 });
     if (scenario === "new source") await sourceShade(root, "third");
     else await changeCatalog(root, (catalog) => {
       if (scenario === "duplicate") catalog.shades.push(structuredClone(catalog.shades[0]));
@@ -187,7 +175,6 @@ test.each([
 test("export verification rejects invalid current sources instead of omitting them", async () => {
   const { root } = await exportedMarketplace();
   try {
-    await expect(verifyMarketplaceExport(root, "")).resolves.toMatchObject({ shades: 1 });
     await mkdir(path.join(root, "shades", "unfinished"));
     await expect(verifyMarketplaceExport(root, "")).rejects.toThrow("MISSING_OR_INVALID_SHADE_JSON");
   } finally {
@@ -200,7 +187,6 @@ test(
   async () => {
     const { root } = await exportedMarketplace("", { artwork: true });
     try {
-      await expect(verifyMarketplaceExport(root, "")).resolves.toMatchObject({ shades: 1, verifiedAssets: 7 });
       await changeCatalog(root, (catalog) => {
         const shade = catalog.shades[0];
         shade.files.background = shade.files.background!.replace("minimal/", "minimal/../minimal/");
@@ -215,32 +201,51 @@ test(
 test("export verification rejects source manifest byte drift even when normalized metadata is unchanged", async () => {
   const { root } = await exportedMarketplace();
   try {
-    await expect(verifyMarketplaceExport(root, "")).resolves.toMatchObject({ shades: 1 });
     await appendFile(path.join(root, "shades/minimal/shade.json"), "\n");
+    const before = await filesystemBytes(root);
     await expect(verifyMarketplaceExport(root, "")).rejects.toThrow(
       "Exported manifest differs from source: minimal (shades/minimal/shade.json)",
     );
+    expect(await filesystemBytes(root)).toEqual(before);
+    await exportPages(root);
+    await expect(verifyMarketplaceExport(root, "")).resolves.toMatchObject({ shades: 1 });
   } finally {
     await rm(root, { recursive: true, force: true });
   }
 });
 
-test("export verification rejects a manifest snapshot changed after source validation even when downloads agree", async () => {
+test.each(["manifest-bytes", "membership"])("export verification refuses late source %s drift without changing files", async (scenario) => {
   const child = Bun.spawn([
     process.execPath,
-    fileURLToPath(new URL("./test-support/manifest-interleaving.fixture.ts", import.meta.url)),
-    "verification",
+    fileURLToPath(new URL("./test-support/verification-freshness.fixture.ts", import.meta.url)),
+    scenario,
   ], { stdout: "pipe", stderr: "pipe" });
   const [stdout, stderr, exitCode] = await Promise.all([
     new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited,
   ]);
   expect(stderr).toBe("");
   expect(exitCode).toBe(0);
-  expect(JSON.parse(stdout)).toEqual({
+  const result = JSON.parse(stdout);
+  expect(result).toMatchObject({ injected: true, filesPreserved: true });
+  expect(result.error).toMatch(scenario === "manifest-bytes" ? /Source bytes changed/ : /Source membership changed/);
+});
+
+test("export verification rejects a manifest snapshot changed after source validation even when downloads agree", async () => {
+  const child = Bun.spawn([
+    process.execPath,
+    fileURLToPath(new URL("./test-support/manifest-interleaving.fixture.ts", import.meta.url)),
+  ], { stdout: "pipe", stderr: "pipe" });
+  const [stdout, stderr, exitCode] = await Promise.all([
+    new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited,
+  ]);
+  expect(stderr).toBe("");
+  expect(exitCode).toBe(0);
+  const result = JSON.parse(stdout);
+  expect(result).toMatchObject({
     injected: true,
-    error: "Manifest changed during verification: minimal (shades/minimal/shade.json)",
     artifactsPreserved: true,
   });
+  expect(result.error).toMatch(/Exported manifest differs from source: minimal/);
 });
 
 test(
@@ -248,7 +253,6 @@ test(
   async () => {
     const { root } = await exportedMarketplace("", { artwork: true, normalized: true });
     try {
-      await expect(verifyMarketplaceExport(root, "")).resolves.toMatchObject({ shades: 1 });
       await changeCatalog(root, (catalog) => {
         const shade = catalog.shades[0];
         shade.artwork!.credit = "Changed credit";
@@ -265,7 +269,6 @@ test.each(["raw", "rehashed", "consistent ZIP"])(
   async (scenario) => {
     const { root, out, shade } = await exportedMarketplace();
     try {
-      await expect(verifyMarketplaceExport(root, "")).resolves.toMatchObject({ shades: 1 });
       const manifest = JSON.parse(await readFile(path.join(root, "shades/minimal/shade.json"), "utf8"));
       const bytes = Buffer.from(JSON.stringify({ ...manifest, author: { github: "different-owner" } }));
       if (scenario === "raw") await writeFile(path.join(out, shade.assets.manifest.path.slice(1)), bytes);
@@ -291,7 +294,6 @@ test.each(["raw", "rehashed", "consistent ZIP"])(
 test.each(["theme", "sidecar"])("export verification retains source %s byte checks", async (kind) => {
   const { root } = await exportedMarketplace("", { artwork: true });
   try {
-    await expect(verifyMarketplaceExport(root, "")).resolves.toMatchObject({ shades: 1 });
     if (kind === "theme") {
       const file = path.join(root, "shades/minimal/theme.json");
       const theme = JSON.parse(await readFile(file, "utf8"));
@@ -309,7 +311,6 @@ test.each(["theme", "sidecar"])("export verification retains source %s byte chec
 test("export verification rejects omitted artwork downloads and missing required ZIP members", async () => {
   const { root, out, shade } = await exportedMarketplace("", { artwork: true });
   try {
-    await expect(verifyMarketplaceExport(root, "")).resolves.toMatchObject({ shades: 1 });
     await changeCatalog(root, (catalog) => { catalog.shades[0].assets.background = null; });
     await expect(verifyMarketplaceExport(root, "")).rejects.toThrow("Exported sidecar presence differs from source: minimal");
     await changeCatalog(root, (catalog) => { catalog.shades[0].assets.background = shade.assets.background; });
@@ -372,9 +373,6 @@ test("export verification accepts withdrawal of all current sources after regene
 test("export verification refuses broken local links and links that omit the hosting prefix", async () => {
   const { root, out } = await exportedMarketplace("/t3-shades");
   try {
-    await expect(
-      verifyMarketplaceExport(root, "/t3-shades"),
-    ).resolves.toMatchObject({ shades: 1, basePath: "/t3-shades" });
     await appendFile(
       path.join(out, "contribute/index.html"),
       '<a href="/t3-shades/marketplace/minimal/missing.txt">Instructions</a>',

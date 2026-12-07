@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { mkdir, readFile, readdir, rename, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
 import { buildRegistryCommand, installShade, loadRegistry } from "../../src/index.js";
-import { installationFixture } from "../support/installation-fixture.js";
+import { installationFixture, sourceFixture } from "../support/installation-fixture.js";
 
 test("downloads enforce streamed registry and theme limits before writes, without trusting Content-Length", async () => {
   const f = await installationFixture();
@@ -35,12 +35,11 @@ test("download deadlines abort stalled registry requests", async () => {
 });
 
 test("registry generation refuses linked output directories without overwriting unrelated files", async () => {
-  const f = await installationFixture();
+  const f = await sourceFixture();
   try {
     const outside = path.join(f.root, "unrelated");
     await mkdir(outside);
     await writeFile(path.join(outside, "index.json"), "keep my data");
-    await rename(path.join(f.repoRoot, "registry"), path.join(f.repoRoot, "original-registry"));
     await symlink(outside, path.join(f.repoRoot, "registry"), "junction");
     await assert.rejects(() => buildRegistryCommand({ repoRoot: f.repoRoot }), /unsafe|link/i);
     assert.equal(await readFile(path.join(outside, "index.json"), "utf8"), "keep my data");

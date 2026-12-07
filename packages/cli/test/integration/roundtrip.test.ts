@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
-import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -10,7 +10,7 @@ import {
   packShade,
   uninstallShade
 } from "../../src/index.js";
-import { VALID_JPG_BYTES } from "../support/installation-fixture.js";
+import { VALID_JPG_BYTES } from "../support/image-fixture.js";
 
 test("packShade -> buildRegistry -> installShade -> uninstallShade roundtrip", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "t3-shades-cli-"));
@@ -85,6 +85,9 @@ test("packShade -> buildRegistry -> installShade -> uninstallShade roundtrip", a
       dir: targetThemesDir
     });
     assert.equal(upToDate.status, "up-to-date");
+    assert.equal((await installShade("midnight-frost", {
+      local: true, repoRoot: repoDir, dir: targetThemesDir, dryRun: true
+    })).status, "dry-run");
 
     // 5. Modifying local file blocks overwrite unless --force
     await writeFile(path.join(targetThemesDir, "midnight-frost.json"), JSON.stringify({ ...sampleTheme, name: "Edited" }));
@@ -106,11 +109,25 @@ test("packShade -> buildRegistry -> installShade -> uninstallShade roundtrip", a
     };
     assert.equal(installedRaw.name, "Midnight Frost");
 
-    // 6. Uninstall removes JSON and background image
+    // 6. Uninstall previews known files and preserves unrelated neighbors.
+    const themeBytes = await readFile(path.join(targetThemesDir, "midnight-frost.json"));
+    await writeFile(path.join(targetThemesDir, "my-notes.txt"), "keep my notes");
+    const preview = await uninstallShade("midnight-frost", { dir: targetThemesDir, dryRun: true });
+    assert.deepEqual(preview.removed, [
+      path.join(targetThemesDir, "midnight-frost.json"),
+      path.join(targetThemesDir, "midnight-frost.jpg")
+    ]);
+    assert.deepEqual(await readFile(path.join(targetThemesDir, "midnight-frost.json")), themeBytes);
+    assert.deepEqual(await readFile(path.join(targetThemesDir, "midnight-frost.jpg")), VALID_JPG_BYTES);
     const removed = await uninstallShade("midnight-frost", { dir: targetThemesDir });
-    assert.equal(removed.removed.length, 2);
+    assert.deepEqual(removed.removed, preview.removed);
     assert.equal(existsSync(path.join(targetThemesDir, "midnight-frost.json")), false);
     assert.equal(existsSync(path.join(targetThemesDir, "midnight-frost.jpg")), false);
+    assert.deepEqual(await readdir(targetThemesDir), ["my-notes.txt"]);
+    assert.equal(await readFile(path.join(targetThemesDir, "my-notes.txt"), "utf8"), "keep my notes");
+    const absent = path.join(root, "absent-themes");
+    assert.deepEqual((await uninstallShade("midnight-frost", { dir: absent, dryRun: true })).removed, []);
+    assert.equal(existsSync(absent), false);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

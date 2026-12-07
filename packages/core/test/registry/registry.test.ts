@@ -1,11 +1,28 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 import test from "node:test";
 import {
   buildAgentInstallPrompt,
   buildInstallCommand,
   validateRegistryIndex
 } from "../../src/index.js";
+
+test("Registry facts and hashes stay coherent when a valid theme changes after capture", () => {
+  const child = spawnSync(process.execPath, [fileURLToPath(new URL("../support/source-interleaving.fixture.ts", import.meta.url))], { encoding: "utf8" });
+  assert.equal(child.status, 0, child.stderr || child.stdout);
+});
+
+test("Registry image size describes the accepted raster rather than an earlier size observation", () => {
+  const child = spawnSync(process.execPath, [fileURLToPath(new URL("../support/source-interleaving.fixture.ts", import.meta.url)), "image"], { encoding: "utf8" });
+  assert.equal(child.status, 0, child.stderr || child.stdout);
+});
+
+test("a corrupt image replacement cannot inherit acceptance from earlier raster bytes", () => {
+  const child = spawnSync(process.execPath, [fileURLToPath(new URL("../support/source-interleaving.fixture.ts", import.meta.url)), "corrupt-image"], { encoding: "utf8" });
+  assert.equal(child.status, 0, child.stderr || child.stdout);
+});
 
 test("runtime registry validation rejects hostile paths, missing hashes and inconsistent capabilities", async () => {
   const registry = JSON.parse(await readFile(new URL("../../../../registry/index.json", import.meta.url), "utf8"));

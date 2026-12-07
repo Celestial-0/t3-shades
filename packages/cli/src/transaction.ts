@@ -1,9 +1,14 @@
-import fs, { lstat, mkdir, open, readdir, rename, rm, unlink } from "node:fs/promises";
+import fs, { lstat, mkdir, open, readdir, rename, unlink } from "node:fs/promises";
 import path from "node:path";
 import { assertSafeDirectory, MAX_BACKGROUND_BYTES, readBoundedFile, regularFileInfo } from "@t3-shades/core";
 import type { Stats } from "node:fs";
 
-export interface FileSnapshot { info: Stats | null; bytes: Buffer | null }
+interface PreparedFileTransaction {
+  readonly changed: boolean;
+  readonly existingNames: readonly string[];
+  readonly changedExistingNames: readonly string[];
+  execute(): Promise<void>;
+}
 
 async function refusePendingRecovery(directory: string): Promise<void> {
   let names: string[];
@@ -12,17 +17,38 @@ async function refusePendingRecovery(directory: string): Promise<void> {
   if (pending) throw new Error(`Pending recovery files at ${path.join(directory, pending)}. Inspect recovery.json and restore/preserve originals before retrying; no files were changed.`);
 }
 
-export async function snapshotFiles(directory: string, names: string[]): Promise<Map<string, FileSnapshot>> {
+/** Own the selected bytes before the first await; callers retain only command policy. */
+export async function prepareFileTransaction(directory: string, desired: ReadonlyMap<string, Buffer | null>): Promise<PreparedFileTransaction> {
+  const entries = [...desired].map(([name, bytes]): [string, Buffer | null] => {
+    if (path.basename(name) !== name || name === "." || name === "..") throw new Error("Transaction names must be single filenames.");
+    return [name, bytes === null ? null : Buffer.from(bytes)];
+  });
   await assertSafeDirectory(directory);
   await refusePendingRecovery(directory);
-  const snapshots = new Map<string, FileSnapshot>();
-  for (const name of names) {
-    if (path.basename(name) !== name || name === "." || name === "..") throw new Error("Transaction names must be single filenames.");
+  const before = new Map<string, Stats | null>();
+  const existingNames: string[] = [];
+  const changedExistingNames: string[] = [];
+  let changed = false;
+  for (const [name, bytes] of entries) {
     const file = path.join(directory, name);
     const info = await regularFileInfo(file);
-    snapshots.set(name, { info, bytes: info ? await readBoundedFile(file, MAX_BACKGROUND_BYTES, directory) : null });
+    const original = info ? await readBoundedFile(file, MAX_BACKGROUND_BYTES, directory) : null;
+    before.set(name, info);
+    const differs = original === null ? bytes !== null : bytes === null || !original.equals(bytes);
+    changed ||= differs;
+    if (info) {
+      existingNames.push(name);
+      if (differs) changedExistingNames.push(name);
+    }
   }
-  return snapshots;
+  let execution: Promise<void> | undefined;
+  return Object.freeze({
+    changed,
+    existingNames: Object.freeze(existingNames),
+    changedExistingNames: Object.freeze(changedExistingNames),
+    // A failed attempt is consumed too: retry must prepare fresh observations.
+    execute: () => execution ??= applyFileTransaction(directory, entries, before)
+  });
 }
 
 function sameFile(a: Stats | null, b: Stats | null): boolean {
@@ -37,11 +63,11 @@ async function writeExclusive(file: string, bytes: Uint8Array): Promise<void> {
 /** Multi-file installs cannot be one atomic rename. Persist a recovery journal and
  * originals before publishing; exclusive links prevent silently replacing a race.
  */
-export async function applyFileTransaction(directory: string, desired: Map<string, Buffer | null>, before: Map<string, FileSnapshot>): Promise<void> {
+async function applyFileTransaction(directory: string, entries: readonly [string, Buffer | null][], before: ReadonlyMap<string, Stats | null>): Promise<void> {
   await assertSafeDirectory(directory, true);
   await refusePendingRecovery(directory);
-  for (const [name, snapshot] of before) {
-    if (!sameFile(snapshot.info, await regularFileInfo(path.join(directory, name)))) throw new Error(`Destination changed before writing: ${name}`);
+  for (const [name, info] of before) {
+    if (!sameFile(info, await regularFileInfo(path.join(directory, name)))) throw new Error(`Destination changed before writing: ${name}`);
   }
   // One exclusive journal directory also serializes cooperating CLI processes.
   const transactionDir = path.join(directory, ".t3-shades-recovery-write");
@@ -51,19 +77,18 @@ export async function applyFileTransaction(directory: string, desired: Map<strin
   }
   const backups = new Map<string, string>();
   const published = new Map<string, Stats>();
-  const entries = [...desired.entries()];
   let mutationsStarted = false;
   try {
-    const journal = entries.map(([name, bytes], i) => ({ name, original: before.get(name)?.info ? `${i}.original` : null, staged: bytes ? `${i}.new` : null }));
+    const journal = entries.map(([name, bytes], i) => ({ name, original: before.get(name) ? `${i}.original` : null, staged: bytes ? `${i}.new` : null }));
     await writeExclusive(path.join(transactionDir, "recovery.json"), Buffer.from(JSON.stringify({ directory, entries: journal }, null, 2)));
     for (const [i, [, bytes]] of entries.entries()) if (bytes) await writeExclusive(path.join(transactionDir, `${i}.new`), bytes);
     // Recheck after staging, before touching originals.
-    for (const [name, snapshot] of before) {
-      if (!sameFile(snapshot.info, await regularFileInfo(path.join(directory, name)))) throw new Error(`Destination changed while staging: ${name}`);
+    for (const [name, info] of before) {
+      if (!sameFile(info, await regularFileInfo(path.join(directory, name)))) throw new Error(`Destination changed while staging: ${name}`);
     }
     mutationsStarted = true;
     for (const [i, [name]] of entries.entries()) {
-      if (before.get(name)?.info) {
+      if (before.get(name)) {
         const backup = path.join(transactionDir, `${i}.original`);
         await rename(path.join(directory, name), backup);
         backups.set(name, backup);
@@ -90,11 +115,11 @@ export async function applyFileTransaction(directory: string, desired: Map<strin
         try { await fs.link(backup, path.join(directory, name)); await unlink(backup); } catch { recovered = false; }
       }
     }
-    if (recovered) await rm(transactionDir, { recursive: true, force: true });
+    if (recovered) await fs.rm(transactionDir, { recursive: true, force: true });
     throw new Error(`${(err as Error).message}${recovered ? "; originals preserved." : `; recovery files retained at ${transactionDir}. Restore originals using recovery.json before retrying.`}`);
   }
   // Publication succeeded. A cleanup failure must not trigger rollback after originals were removed.
-  try { await rm(transactionDir, { recursive: true, force: true }); } catch {
+  try { await fs.rm(transactionDir, { recursive: true, force: true }); } catch {
     throw new Error(`Files installed; backup cleanup failed. Recovery files retained at ${transactionDir}.`);
   }
 }

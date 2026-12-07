@@ -6,16 +6,16 @@ const integrity = `sha512-${"A".repeat(86)}==`;
 const release: CliRelease = {
   schemaVersion: 1,
   packages: ["@t3-shades/core", "t3-shades"].map((name) => ({
-    name, version: "0.0.2", archive: "fixture.tgz", sizeBytes: 1, sha256: "a".repeat(64), integrity,
+    name, version: "0.0.3", archive: "fixture.tgz", sizeBytes: 1, sha256: "a".repeat(64), integrity,
   })),
 };
 const expectedMetadata = {
   "@t3-shades/core": { dependencies: { culori: "^4.0.2", sharp: "^0.35.6" } },
-  "t3-shades": { dependencies: { "@t3-shades/core": "0.0.2" }, bin: { "t3-shades": "./dist/bin.js" } },
+  "t3-shades": { dependencies: { "@t3-shades/core": "0.0.3" }, bin: { "t3-shades": "./dist/bin.js" } },
 };
 
 function metadata(name: string, changes = {}) {
-  return { name, version: "0.0.2", dist: { integrity }, ...expectedMetadata[name as keyof typeof expectedMetadata],
+  return { name, version: "0.0.3", dist: { integrity }, ...expectedMetadata[name as keyof typeof expectedMetadata],
     ...(name === "t3-shades" ? { bin: { "t3-shades": "dist/bin.js" } } : {}), ...changes };
 }
 
@@ -27,9 +27,9 @@ test("public readiness requires both exact package archives and both latest tags
     return Response.json(metadata(url.includes("%2F") ? "@t3-shades/core" : "t3-shades"));
   });
   expect(requests).toEqual([
-    "https://registry.npmjs.org/%40t3-shades%2Fcore/0.0.2",
+    "https://registry.npmjs.org/%40t3-shades%2Fcore/0.0.3",
     "https://registry.npmjs.org/%40t3-shades%2Fcore/latest",
-    "https://registry.npmjs.org/t3-shades/0.0.2",
+    "https://registry.npmjs.org/t3-shades/0.0.3",
     "https://registry.npmjs.org/t3-shades/latest",
   ]);
 });
@@ -43,7 +43,7 @@ test("public readiness fails when a published version has different bytes", asyn
 test("public readiness fails when latest would execute a different CLI version", async () => {
   await expect(verifyPublishedPackages(release, expectedMetadata, async (url) => Response.json(metadata(
     url.includes("%2F") ? "@t3-shades/core" : "t3-shades",
-    url.endsWith("/latest") ? { version: "0.0.3" } : {},
+    url.endsWith("/latest") ? { version: "0.0.2" } : {},
   )))).rejects.toThrow("does not match the prepared archive");
 });
 

@@ -5,7 +5,15 @@ import path from "node:path";
 import test, { mock } from "node:test";
 import { createHash } from "node:crypto";
 import { buildRegistryCommand, installShade, uninstallShade } from "../../src/index.js";
-import { installationFixture } from "../support/installation-fixture.js";
+import { installationFixture, sourceFixture } from "../support/installation-fixture.js";
+
+async function retainedOriginalPath(directory: string, name: string): Promise<string> {
+  const recovery = (await readdir(directory)).find((entry) => entry.startsWith(".t3-shades-recovery-"));
+  assert.ok(recovery);
+  const journal = JSON.parse(await readFile(path.join(directory, recovery, "recovery.json"), "utf8"));
+  const original = journal.entries.find((entry: { name: string }) => entry.name === name).original;
+  return path.join(directory, recovery, original);
+}
 
 test("installation protects orphaned and stale sidecars even when JSON is absent", async () => {
   const f = await installationFixture();
@@ -103,18 +111,57 @@ test("local source and destination junctions and special-file targets are refuse
 });
 
 test("failed rollback retains a recovery journal and blocks further writes until recovery", async () => {
-  const f = await installationFixture();
+  const f = await sourceFixture();
   try {
     await writeFile(path.join(f.dir, "frost.json"), "irreplaceable original");
     mock.method(fs, "link", async () => { throw new Error("Injected filesystem outage"); });
     await assert.rejects(() => installShade("frost", { ...f.opts, force: true }), /recovery files retained/i);
     mock.restoreAll();
-    const recovery = (await readdir(f.dir)).find((name) => name.startsWith(".t3-shades-recovery-"));
-    assert.ok(recovery);
-    const journal = JSON.parse(await readFile(path.join(f.dir, recovery, "recovery.json"), "utf8"));
-    const original = journal.entries.find((entry: { name: string }) => entry.name === "frost.json").original;
-    assert.equal(await readFile(path.join(f.dir, recovery, original), "utf8"), "irreplaceable original");
+    const original = await retainedOriginalPath(f.dir, "frost.json");
+    assert.equal(await readFile(original, "utf8"), "irreplaceable original");
     await assert.rejects(() => installShade("frost", { ...f.opts, force: true }), /recovery/i);
-    assert.equal(await readFile(path.join(f.dir, recovery, original), "utf8"), "irreplaceable original");
+    assert.equal(await readFile(original, "utf8"), "irreplaceable original");
+  } finally { mock.restoreAll(); await rm(f.root, { recursive: true, force: true }); }
+});
+
+test("a competing destination is preserved with the original recoverable and retries blocked", async () => {
+  const f = await installationFixture();
+  const originalLink = fs.link;
+  try {
+    await writeFile(path.join(f.dir, "frost.json"), "original local theme");
+    mock.method(fs, "link", async (source: PathLike, destination: PathLike) => {
+      if (String(source).endsWith(".new") && String(destination).endsWith("frost.json")) {
+        await writeFile(destination, "competing writer", { flag: "wx" });
+      }
+      return originalLink(source, destination);
+    });
+    await assert.rejects(() => installShade("frost", { ...f.opts, force: true }), /recovery files retained/i);
+    mock.restoreAll();
+    assert.equal(await readFile(path.join(f.dir, "frost.json"), "utf8"), "competing writer");
+    const original = await retainedOriginalPath(f.dir, "frost.json");
+    assert.equal(await readFile(original, "utf8"), "original local theme");
+    await assert.rejects(() => uninstallShade("frost", { dir: f.dir }), /recovery/i);
+    assert.equal(await readFile(path.join(f.dir, "frost.json"), "utf8"), "competing writer");
+  } finally { mock.restoreAll(); await rm(f.root, { recursive: true, force: true }); }
+});
+
+test("backup cleanup failure reports installed files and does not roll back partial cleanup", async () => {
+  const f = await installationFixture();
+  const originalRm = fs.rm;
+  try {
+    await writeFile(path.join(f.dir, "frost.json"), "original local theme");
+    mock.method(fs, "rm", async (target: PathLike, options?: Parameters<typeof fs.rm>[1]) => {
+      if (String(target).endsWith(".t3-shades-recovery-write")) {
+        for (const name of await readdir(target)) {
+          if (name.endsWith(".original")) await originalRm(path.join(String(target), name));
+        }
+        throw new Error("Injected partial backup cleanup failure");
+      }
+      return originalRm(target, options);
+    });
+    await assert.rejects(() => installShade("frost", { ...f.opts, force: true }), /installed.*cleanup.*recovery/i);
+    mock.restoreAll();
+    assert.deepEqual(await readFile(path.join(f.dir, "frost.json")), await readFile(path.join(f.shadeDir, "theme.json")));
+    await assert.rejects(() => uninstallShade("frost", { dir: f.dir }), /recovery/i);
   } finally { mock.restoreAll(); await rm(f.root, { recursive: true, force: true }); }
 });

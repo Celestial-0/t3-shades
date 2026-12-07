@@ -23,7 +23,7 @@
     },
     "test": {
       "dependsOn": ["build"],
-      "outputs": ["dist-test/**"]
+      "outputs": []
     },
     "@t3-shades/web#test": {
       "dependsOn": ["build"],

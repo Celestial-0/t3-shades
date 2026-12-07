@@ -1,7 +1,7 @@
-import { createHash } from "node:crypto";
 import path from "node:path";
 import { CANONICAL_BACKGROUND_FILENAMES, DEFAULT_GITHUB_BRANCH, DEFAULT_GITHUB_REPOSITORY, MAX_BACKGROUND_BYTES, MAX_IMAGE_DIMENSION, MAX_IMAGE_PIXELS, MAX_THEME_BYTES, SHADE_ID_REGEX } from "../constants.js";
-import { readBoundedFile, writeArtifactAtomically } from "../files.js";
+import { writeArtifactAtomically } from "../files.js";
+import { captureRegistrySources } from "../sources/registry.js";
 import { parseRegistryIndex, validateRepository, validateRevision } from "./registry-schema.js";
 import { resolveSwatches } from "./palette.js";
 import type {
@@ -10,11 +10,7 @@ import type {
   RegistryIndex,
   ThemeFileV1
 } from "../types.js";
-import { isReservedShadeId, validateAllShades } from "../validation/validate.js";
-
-function sha256Hex(buffer: Uint8Array): string {
-  return createHash("sha256").update(buffer).digest("hex");
-}
+import { isReservedShadeId } from "../validation/content.js";
 
 export function extractSwatches(theme: ThemeFileV1): RegistryEntry["swatches"] {
   return resolveSwatches(theme);
@@ -24,86 +20,8 @@ export async function buildRegistryIndex(
   repoRoot: string,
   options?: { repository?: string; shadesDir?: string; sourceRevision?: string }
 ): Promise<{ index: RegistryIndex; validation: AllShadesValidationResult }> {
-  const repository = options?.repository ?? DEFAULT_GITHUB_REPOSITORY;
-  const shadesDir = options?.shadesDir ?? path.join(repoRoot, "shades");
-  const validation = await validateAllShades(shadesDir);
-
-  if (!validation.valid) {
-    const failing = validation.results
-      .filter((r) => !r.valid)
-      .map((r) => {
-        const errs = r.issues
-          .filter((i) => i.severity === "error")
-          .map((i) => `  - [${i.code}] ${i.message}`)
-          .join("\n");
-        return `${r.id}:\n${errs}`;
-      })
-      .join("\n");
-
-    throw new Error(`Registry validation failed:\n${failing}`);
-  }
-
-  const shades: RegistryEntry[] = [];
-
-  for (const result of validation.results) {
-    if (!result.manifest || !result.theme) continue;
-
-    const themeRel = `shades/${result.id}/theme.json`;
-    const shadeRel = `shades/${result.id}/shade.json`;
-    const bgRel = result.backgroundFile ? `shades/${result.id}/${result.backgroundFile}` : null;
-
-    const themeBytes = await readBoundedFile(path.join(result.dir, "theme.json"), MAX_THEME_BYTES, repoRoot);
-    const bgBytes = result.backgroundFile
-      ? await readBoundedFile(path.join(result.dir, result.backgroundFile), MAX_BACKGROUND_BYTES, repoRoot)
-      : null;
-
-    const entry: RegistryEntry = {
-      id: result.manifest.id,
-      name: result.manifest.name,
-      tagline: result.manifest.tagline,
-      ...(result.manifest.description ? { description: result.manifest.description } : {}),
-      author: result.manifest.author,
-      tags: result.manifest.tags,
-      license: result.manifest.license,
-      ...(result.manifest.artwork ? { artwork: result.manifest.artwork } : {}),
-      ...(result.manifest.compatibility ? { compatibility: result.manifest.compatibility } : {}),
-      createdAt: result.manifest.createdAt,
-      appearance: result.theme.appearance,
-      supportsLightVariant: Boolean(result.theme.variants?.light) || result.theme.appearance === "light",
-      supportsDarkVariant: Boolean(result.theme.variants?.dark) || result.theme.appearance === "dark",
-      hasCss: Boolean(result.theme.css && result.theme.css.length > 0),
-      cssLength: result.theme.css?.length ?? 0,
-      isAnimated: result.isAnimated,
-      hasBackground: result.backgroundFile !== null,
-      backgroundFile: result.backgroundFile,
-      backgroundSizeBytes: result.backgroundSizeBytes,
-      colorRoleCount: Object.keys(result.theme.colors).length,
-      swatches: extractSwatches(result.theme),
-      files: {
-        shade: shadeRel,
-        theme: themeRel,
-        background: bgRel
-      },
-      sha256: {
-        theme: sha256Hex(themeBytes),
-        background: bgBytes ? sha256Hex(bgBytes) : null
-      }
-    };
-
-    shades.push(entry);
-  }
-
-  shades.sort((a, b) => a.id.localeCompare(b.id));
-
-  const index: RegistryIndex = {
-    schemaVersion: 1,
-    repository,
-    ...(options?.sourceRevision !== undefined ? { sourceRevision: options.sourceRevision } : {}),
-    shadeCount: shades.length,
-    shades
-  };
-
-  return { index: parseRegistryIndex(index), validation };
+  const { index, validation } = await captureRegistrySources(repoRoot, options);
+  return { index, validation };
 }
 
 export async function writeRegistryArtifacts(

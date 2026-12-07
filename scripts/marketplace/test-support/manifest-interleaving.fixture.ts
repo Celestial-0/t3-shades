@@ -1,14 +1,16 @@
 import { mock } from "bun:test";
 import fs, {
-  cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile,
+  cp, mkdir, mkdtemp, readFile, rm, writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import sharp from "sharp";
+import { createFilesystemSnapshot } from "./filesystem-snapshot";
 import type { prepareMarketplace as PrepareMarketplace } from "../prepare-marketplace";
 
 // This fixture always runs in a child process: Bun module mocks persist across imports.
 const originalReadFile = fs.readFile;
+const outputBytes = createFilesystemSnapshot(originalReadFile);
 let trigger: string | undefined;
 let target = "";
 let replacement = "";
@@ -26,19 +28,6 @@ mock.module("node:fs/promises", () => ({
 }));
 const { prepareMarketplace } = await import("../prepare-marketplace");
 const { verifyMarketplaceExport } = await import("../verify-marketplace-export");
-
-async function outputBytes(directory: string): Promise<Record<string, string>> {
-  const result: Record<string, string> = {};
-  const entries = await readdir(directory, { withFileTypes: true });
-  for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
-    const file = path.join(directory, entry.name);
-    if (entry.isDirectory()) {
-      for (const [relative, bytes] of Object.entries(await outputBytes(file)))
-        result[`${entry.name}/${relative}`] = bytes;
-    } else result[entry.name] = (await originalReadFile(file)).toString("base64");
-  }
-  return result;
-}
 
 async function exportPages(
   root: string,
@@ -112,66 +101,30 @@ try {
       create: { width: 2, height: 2, channels: 3, background: "#336699" },
     }).webp({ lossless: true }).toBuffer(),
   );
-  const scenario = process.argv[2] ?? "author";
   const previous = await prepareMarketplace(root);
-  if (scenario === "verification") {
-    await exportPages(root, previous);
+  await exportPages(root, previous);
+  await verifyMarketplaceExport(root, "");
+  replacement = JSON.stringify({
+    ...manifest, author: { github: "different-owner" },
+  });
+  await writeFile(target, replacement);
+  const out = await exportPages(root, await prepareMarketplace(root));
+  await verifyMarketplaceExport(root, "");
+  await writeFile(target, JSON.stringify(manifest));
+  const before = await outputBytes(path.join(root, "apps"));
+  trigger = path.resolve(path.join(out, "index.html"));
+  let error: string | null = null;
+  try {
     await verifyMarketplaceExport(root, "");
-    replacement = JSON.stringify({
-      ...manifest, author: { github: "different-owner" },
-    });
-    await writeFile(target, replacement);
-    const out = await exportPages(root, await prepareMarketplace(root));
-    await verifyMarketplaceExport(root, "");
-    await writeFile(target, JSON.stringify(manifest));
-    const before = await outputBytes(path.join(root, "apps"));
-    trigger = path.resolve(path.join(out, "index.html"));
-    let error: string | null = null;
-    try {
-      await verifyMarketplaceExport(root, "");
-    } catch (failure) {
-      error = (failure as Error).message;
-    }
-    console.log(JSON.stringify({
-      injected,
-      error,
-      artifactsPreserved:
-        JSON.stringify(await outputBytes(path.join(root, "apps"))) === JSON.stringify(before),
-    }));
-  } else {
-    await writeFile(
-      path.join(previous.outputDirectory, "preserve.txt"), "previous output",
-    );
-    const output = await outputBytes(previous.outputDirectory);
-    const registryFile = path.join(root, "registry/index.json");
-    const registry = await originalReadFile(registryFile);
-    trigger = path.resolve(target);
-    const replacements: Record<string, string> = {
-      artwork: JSON.stringify({
-        ...manifest, artwork: { ...manifest.artwork, credit: "Different credit" },
-      }),
-      malformed: "{",
-    };
-    replacement = replacements[scenario] ?? JSON.stringify({
-      ...manifest, author: { github: "different-owner" },
-    });
-    let error: string | null = null;
-    try {
-      await prepareMarketplace(root);
-    } catch (failure) {
-      error = (failure as Error).message;
-    }
-    console.log(JSON.stringify({
-      injected,
-      error,
-      outputPreserved:
-        JSON.stringify(await outputBytes(previous.outputDirectory)) === JSON.stringify(output),
-      registryPreserved: registry.equals(await originalReadFile(registryFile)),
-      copiedCurrentManifest: (await originalReadFile(
-        path.join(previous.outputDirectory, "minimal/_manifest.json"), "utf8",
-      )) === replacement,
-    }));
+  } catch (failure) {
+    error = (failure as Error).message;
   }
+  console.log(JSON.stringify({
+    injected,
+    error,
+    artifactsPreserved:
+      JSON.stringify(await outputBytes(path.join(root, "apps"))) === JSON.stringify(before),
+  }));
 } finally {
   await rm(root, { recursive: true, force: true });
 }

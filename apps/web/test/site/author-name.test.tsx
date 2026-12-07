@@ -1,22 +1,15 @@
 import { expect, test } from "bun:test"
-import { readFile } from "node:fs/promises"
 import { renderToStaticMarkup } from "react-dom/server"
 import { AuthorName } from "../../components/core/site/author-name"
 import { highlightAuthors } from "../../lib/core/catalog/highlight-authors"
-import type { MarketplaceCatalog } from "../../lib/core/catalog/catalog-types"
+import { catalogShade } from "../fixtures/catalog-shade"
 
 test("highlighted credits preserve contributor text across lines and display formats", async () => {
-  const catalog = JSON.parse(
-    await readFile(
-      new URL("../../public/marketplace/catalog.json", import.meta.url),
-      "utf8"
-    )
-  ) as MarketplaceCatalog
   const author = {
     github: "example-author",
     name: 'Example <script>alert("credit")</script>\n& Co',
   }
-  const source = { ...catalog.shades[0], author }
+  const source = { ...catalogShade, author }
   const [shade] = await highlightAuthors([source])
   const html = renderToStaticMarkup(
     <a href={`https://github.com/${author.github}`}>

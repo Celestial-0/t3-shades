@@ -11,7 +11,7 @@ export default async function Page() {
       shade.id,
       {
         command: buildInstallCommand(shade.id),
-        agentText: detailAgentInstructions(shade).text,
+        agentText: detailAgentInstructions(shade.id),
       },
     ])
   )

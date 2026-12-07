@@ -49,7 +49,7 @@ function DownloadFile({
 }
 
 export function ShadeDetail({ shade }: { shade: CatalogShade }) {
-  const agent = detailAgentInstructions(shade)
+  const agentText = detailAgentInstructions(shade.id)
 
   return (
     <article className="min-w-0 space-y-12 wrap-anywhere sm:space-y-14">
@@ -95,8 +95,7 @@ export function ShadeDetail({ shade }: { shade: CatalogShade }) {
           <DetailInstallActions
             key={shade.id}
             command={buildInstallCommand(shade.id)}
-            agentText={agent.text}
-            downloadPaths={agent.downloadPaths}
+            agentText={agentText}
           />
         </div>
         <div aria-label="Tags" className="flex flex-wrap gap-2">

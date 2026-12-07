@@ -5,7 +5,7 @@ import path from "node:path";
 import { planNpmRelease, publishCliRelease } from "./publish-cli-release";
 import { describeArchive, type CliRelease, type ReleasePackage } from "./release-packages";
 
-const version = "0.0.2";
+const version = "0.0.3";
 const release: CliRelease = { schemaVersion: 1, packages: ["@t3-shades/core", "t3-shades"].map((name) => ({
   name, version, archive: `${name.includes("/") ? "core" : "cli"}.tgz`, sizeBytes: 1,
   sha256: "a".repeat(64), integrity: `sha512-${"A".repeat(86)}==`,
@@ -42,14 +42,14 @@ test("a partial release with conflicting existing bytes stops before any publica
 });
 
 test("a newer npm latest can never be replaced by an older automatic release", async () => {
-  for (const latest of ["0.0.3", "0.1.0", "10.0.0"]) {
+  for (const latest of ["0.0.4", "0.1.0", "10.0.0"]) {
     await expect(planNpmRelease(release, registryFixture([], latest).fetcher)).rejects.toThrow("refusing to move latest backwards");
   }
 });
 
 test("automatic latest rejects prereleases and mismatched workspace versions", async () => {
   const fetcher = async () => { throw new Error("No registry request should occur"); };
-  for (const versions of [["0.0.2-beta.1", "0.0.2-beta.1"], ["0.0.2", "0.0.3"]]) {
+  for (const versions of [["0.0.3-beta.1", "0.0.3-beta.1"], ["0.0.3", "0.0.4"]]) {
     await expect(planNpmRelease({ ...release, packages: release.packages.map((pkg, index) => ({
       ...pkg, version: versions[index]!,
     })) }, fetcher)).rejects.toThrow("matching stable");

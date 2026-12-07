@@ -166,6 +166,14 @@ test("agent requests use the verified CLI and exclude contributor instructions",
     fireEvent.click(section.getByRole("button", { name: "Copy agent prompt" }))
   })
   expect(copied).toBe(prompt)
+  copied = ""
+  const headerActions = within(
+    view.getByRole("group", { name: "Install this Shade" })
+  )
+  await act(async () => {
+    fireEvent.click(headerActions.getByRole("button", { name: "Copy for agent" }))
+  })
+  expect(copied).toBe(prompt)
 })
 
 test("a palette-only Shade has accurate missing-metadata fallbacks and no invented artwork download", () => {

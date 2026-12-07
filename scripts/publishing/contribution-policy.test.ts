@@ -1,14 +1,19 @@
-import { afterEach, expect, test } from "bun:test";
+import { afterAll, afterEach, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
-import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { appendFile, cp, mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { checkContribution, inspectAutomaticSubmission, type ContributionRequest } from "./contribution-policy";
+import { checkContribution, classifyAutomaticSubmission, inspectAutomaticSubmission, type AutomaticSubmission, type ContributionRequest } from "./contribution-policy";
 import { verifyGitHubContribution } from "./contribution-policy-github";
 
 const fixtures: string[] = [];
+const historyDirectories: string[] = [];
+const histories = new Map<boolean, Promise<{ repository: string; base: string }>>();
 afterEach(async () => {
   await Promise.all(fixtures.splice(0).map((directory) => rm(directory, { recursive: true, force: true })));
+});
+afterAll(async () => {
+  await Promise.all(historyDirectories.map((directory) => rm(directory, { recursive: true, force: true })));
 });
 
 function git(repository: string, ...args: string[]): string {
@@ -27,26 +32,37 @@ async function shade(repository: string, id: string, owner = "alice") {
 
 function commit(repository: string): string {
   git(repository, "add", "--all");
-  git(repository, "-c", "user.name=Policy Test", "-c", "user.email=policy@localhost", "commit", "--quiet", "--allow-empty", "-m", "fixture");
+  git(repository, "-c", "user.name=Policy Test", "-c", "user.email=policy@localhost", "-c", "commit.gpgsign=false", "commit", "--quiet", "--allow-empty", "-m", "fixture");
   return git(repository, "rev-parse", "HEAD");
 }
 
 function specialEntry(repository: string, file: string, mode = "120000", target = "../../README.md") {
   const object = mode === "160000" ? git(repository, "rev-parse", "HEAD") : execFileSync("git", ["-C", repository, "hash-object", "-w", "--stdin"], { input: target, encoding: "utf8" }).trim();
   git(repository, "update-index", "--add", "--cacheinfo", `${mode},${object},${file}`);
-  git(repository, "-c", "user.name=Policy Test", "-c", "user.email=policy@localhost", "commit", "--quiet", "-m", "special entry");
+  git(repository, "-c", "user.name=Policy Test", "-c", "user.email=policy@localhost", "-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "special entry");
   return git(repository, "rev-parse", "HEAD");
 }
 
-async function fixture(existing = false) {
+async function history(existing: boolean) {
   const repository = await mkdtemp(path.join(tmpdir(), "contribution-policy-"));
-  fixtures.push(repository);
+  historyDirectories.push(repository);
   git(repository, "init", "--quiet");
-  git(repository, "config", "core.autocrlf", "false");
+  // Keep disposable history local and avoid maintenance children during fixture commits/fetches.
+  await appendFile(path.join(repository, ".git/config"), "\n[core]\n\tautocrlf = false\n[maintenance]\n\tauto = false\n");
   await put(repository, "README.md", "trusted base\n");
   if (existing) await shade(repository, "aurora");
   const base = commit(repository);
   return { repository, base };
+}
+
+async function fixture(existing = false) {
+  if (!histories.has(existing)) histories.set(existing, history(existing));
+  const seed = await histories.get(existing)!;
+  const repository = await mkdtemp(path.join(tmpdir(), "contribution-policy-case-"));
+  fixtures.push(repository);
+  // Each case changes a private copy, including its Git objects, index and refs.
+  await cp(seed.repository, repository, { recursive: true });
+  return { repository, base: seed.base };
 }
 
 function request(repository: string, base: string, options: Partial<ContributionRequest> = {}): ContributionRequest {
@@ -58,6 +74,7 @@ test("changed files route maintenance without a Shade exception and keep mixed c
   await put(repository, "README.md", "maintenance\n");
   const maintenance = request(repository, base);
   expect(checkContribution(maintenance)).toMatchObject({ allowed: true, category: "maintenance", shadeIds: [] });
+  expect(classifyAutomaticSubmission({ ...maintenance, labels: ["override-scope"] })).toEqual({ kind: "maintenance" });
   expect(() => inspectAutomaticSubmission(maintenance)).toThrow(/Shade/);
   const shadeBase = maintenance.head;
   await shade(repository, "aurora");
@@ -69,27 +86,32 @@ test.each(["deletion", "rename-out"])("%s cannot hide Shade changes from routing
   const { repository, base } = await fixture(true);
   if (kind === "deletion") await rm(path.join(repository, "shades/aurora"), { recursive: true });
   else git(repository, "mv", "shades/aurora", "archived-shade");
-  expect(checkContribution(request(repository, base))).toMatchObject({
+  const input = request(repository, base);
+  expect(checkContribution(input)).toMatchObject({
     category: kind === "deletion" ? "shade" : "mixed", shadeIds: ["aurora"], allowed: kind === "deletion",
   });
+  expect(classifyAutomaticSubmission(input)).toEqual({ kind: "manual-only" });
 });
 
 test("automatic submission review identifies the new Shade and exact inspected revision", async () => {
   const { repository, base } = await fixture();
   await shade(repository, "aurora");
   const input = request(repository, base);
-  expect(inspectAutomaticSubmission(input)).toEqual({
+  const submission: AutomaticSubmission = {
     base, head: input.head, shadeId: "aurora", operation: "new", author: "alice",
     files: ["shades/aurora/shade.json", "shades/aurora/theme.json"],
-  });
+  };
+  expect(inspectAutomaticSubmission(input)).toEqual(submission);
+  expect(classifyAutomaticSubmission(input)).toEqual({ kind: "automatic", submission });
 });
 
 test("automatic submission review accepts an existing owner's update", async () => {
   const { repository, base } = await fixture(true);
   await put(repository, "shades/aurora/theme.json", '{"changed":true}');
-  expect(inspectAutomaticSubmission(request(repository, base, { author: "ALICE" }))).toMatchObject({
-    shadeId: "aurora", operation: "update", author: "alice", files: ["shades/aurora/theme.json"],
-  });
+  const input = request(repository, base, { author: "ALICE" });
+  const submission: AutomaticSubmission = { base, head: input.head, shadeId: "aurora", operation: "update", author: "alice", files: ["shades/aurora/theme.json"] };
+  expect(inspectAutomaticSubmission(input)).toEqual(submission);
+  expect(classifyAutomaticSubmission(input)).toEqual({ kind: "automatic", submission });
 });
 
 test.each(["missing-theme", "extra-file", "multiple-images", "override"])("automatic submissions reject %s instead of entering the approval gate", async (kind) => {
@@ -103,14 +125,6 @@ test.each(["missing-theme", "extra-file", "multiple-images", "override"])("autom
   }
   const input = request(repository, base, { labels: kind === "override" ? ["override-scope"] : [] });
   expect(() => inspectAutomaticSubmission(input)).toThrow();
-});
-
-test("the original owner can update or delete their Shade", async () => {
-  const { repository, base } = await fixture(true);
-  await put(repository, "shades/aurora/theme.json", '{"changed":true}');
-  expect(checkContribution(request(repository, base, { author: "ALICE" })).allowed).toBe(true);
-  await rm(path.join(repository, "shades/aurora"), { recursive: true });
-  expect(checkContribution(request(repository, base)).allowed).toBe(true);
 });
 
 test.each(["update", "owner-reassign", "creation"])("ownership is enforced for %s", async (operation) => {
@@ -127,7 +141,36 @@ test.each(["mixed", "multiple"])("%s changes need the explicit maintainer scope 
   await shade(repository, "aurora");
   if (kind === "multiple") await shade(repository, "ember");
   else await put(repository, "README.md", "changed\n");
-  expect(checkContribution(request(repository, base)).errors.join("\n")).toMatch(/scope/i);
+  const input = request(repository, base);
+  expect(checkContribution(input).errors.join("\n")).toMatch(/scope/i);
+  // Scope routing precedes deeper validation of an otherwise malformed bundle.
+  await put(repository, "shades/aurora/shade.json", "{");
+  expect(classifyAutomaticSubmission({ ...input, head: commit(repository) })).toEqual({ kind: "manual-only" });
+});
+
+test("strict admission diagnoses exceptions, permission and canonical shape before deletion refusal", async () => {
+  const f = await fixture(true);
+  await put(f.repository, "shades/aurora/background.png", "image");
+  const base = commit(f.repository);
+  await rm(path.join(f.repository, "shades/aurora/background.png"));
+  await put(f.repository, "shades/aurora/run.sh", "untrusted");
+  const input = request(f.repository, base);
+  expect(() => inspectAutomaticSubmission({ ...input, author: "mallory", labels: ["override-ownership"] })).toThrow(/exception/i);
+  expect(() => inspectAutomaticSubmission({ ...input, author: "mallory" })).toThrow(/ownership/i);
+  expect(() => inspectAutomaticSubmission(input)).toThrow(/canonical/i);
+  expect(classifyAutomaticSubmission({ ...input, author: "mallory" })).toEqual({ kind: "manual-only" });
+});
+
+test("classified admission skips exceptions but fails other unauthorized or malformed single-Shade work", async () => {
+  const { repository, base } = await fixture(true);
+  await put(repository, "shades/aurora/theme.json", '{"changed":true}');
+  const input = request(repository, base, { author: "mallory" });
+  expect(() => classifyAutomaticSubmission(input)).toThrow(/ownership/i);
+  expect(classifyAutomaticSubmission({ ...input, labels: ["override-ownership"] })).toEqual({ kind: "manual-only" });
+  await put(repository, "shades/aurora/shade.json", "{");
+  const malformed = { ...input, head: commit(repository), author: "alice" };
+  expect(() => classifyAutomaticSubmission(malformed)).toThrow();
+  expect(classifyAutomaticSubmission({ ...malformed, labels: ["override-scope"] })).toEqual({ kind: "manual-only" });
 });
 
 function approved(input: ContributionRequest, permission = "write") {

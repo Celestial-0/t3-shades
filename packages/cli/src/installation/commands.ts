@@ -15,7 +15,7 @@ import {
 import { fetchBytes } from "../download.js";
 import { resolveThemesDir } from "../paths.js";
 import { findShade, type SourceOptions } from "../registry/commands.js";
-import { applyFileTransaction, snapshotFiles } from "../transaction.js";
+import { prepareFileTransaction } from "../transaction.js";
 
 function sha256Hex(buffer: Uint8Array): string {
   return createHash("sha256").update(buffer).digest("hex");
@@ -101,19 +101,12 @@ export async function installShade(
   const backgroundPath = targetBgExt ? path.join(themesDir, `${id}${targetBgExt}`) : null;
 
   const names = [`${id}.json`, ...ALLOWED_BACKGROUND_EXTENSIONS.map((ext) => `${id}${ext}`)];
-  const before = await snapshotFiles(themesDir, names);
   const desired = new Map<string, Buffer | null>(names.map((name) => [name, null]));
   desired.set(`${id}.json`, themeBytes);
   if (backgroundPath && backgroundBytes) desired.set(path.basename(backgroundPath), backgroundBytes);
-  let changed = false;
-  let existing = false;
-  for (const [name, bytes] of desired) {
-    const original = before.get(name)!.bytes;
-    existing ||= original !== null;
-    const differs = original === null ? bytes !== null : bytes === null || !original.equals(bytes);
-    changed ||= differs;
-    if (differs && original && !opts?.force) throw new Error(`File ${path.join(themesDir, name)} has local differences. Re-run with --force to overwrite or remove it.`);
-  }
+  const operation = await prepareFileTransaction(themesDir, desired);
+  const conflict = operation.changedExistingNames[0];
+  if (conflict && !opts?.force) throw new Error(`File ${path.join(themesDir, conflict)} has local differences. Re-run with --force to overwrite or remove it.`);
   const theme = themeCheck.theme;
   if (!theme || theme.name !== entry.name || theme.appearance !== entry.appearance ||
       (theme.appearance === "light" || Boolean(theme.variants?.light)) !== entry.supportsLightVariant ||
@@ -134,13 +127,13 @@ export async function installShade(
     };
   }
 
-  if (!changed) return { id, name: entry.name, status: "up-to-date", themesDir, themePath, backgroundPath };
-  await applyFileTransaction(themesDir, desired, before);
+  if (!operation.changed) return { id, name: entry.name, status: "up-to-date", themesDir, themePath, backgroundPath };
+  await operation.execute();
 
   return {
     id,
     name: entry.name,
-    status: existing ? "updated" : "installed",
+    status: operation.existingNames.length ? "updated" : "installed",
     themesDir,
     themePath,
     backgroundPath
@@ -156,14 +149,14 @@ export async function uninstallShade(
   }
 
   const themesDir = resolveThemesDir(opts?.dir);
-  const candidates = [
-    path.join(themesDir, `${id}.json`),
-    ...ALLOWED_BACKGROUND_EXTENSIONS.map((ext) => path.join(themesDir, `${id}${ext}`))
+  const names = [
+    `${id}.json`,
+    ...ALLOWED_BACKGROUND_EXTENSIONS.map((ext) => `${id}${ext}`)
   ];
 
-  const before = await snapshotFiles(themesDir, candidates.map((file) => path.basename(file)));
-  const removed = candidates.filter((file) => before.get(path.basename(file))!.info !== null);
-  if (removed.length && !opts?.dryRun) await applyFileTransaction(themesDir, new Map(candidates.map((file) => [path.basename(file), null])), before);
+  const operation = await prepareFileTransaction(themesDir, new Map(names.map((name) => [name, null])));
+  const removed = operation.existingNames.map((name) => path.join(themesDir, name));
+  if (removed.length && !opts?.dryRun) await operation.execute();
 
   return { id, themesDir, removed };
 }

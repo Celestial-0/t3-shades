@@ -1,12 +1,16 @@
-import { afterEach, expect, test } from "bun:test";
+import { afterAll, afterEach, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { appendFile, cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { mergeSubmission, prepareSubmission } from "./approval-controller";
+import { mergeSubmission, prepareSubmission, type PreparedSubmission } from "./approval-controller";
 import { runApprovalController } from "./approval-controller-command";
+import { checkContribution, classifyAutomaticSubmission, inspectAutomaticSubmission } from "./contribution-policy";
 
 const fixtures: string[] = [];
+const historyDirectories: string[] = [];
+const histories = new Map<string, Promise<{ directory: string; base: string; head: string }>>();
 afterEach(async () => { await Promise.all(fixtures.splice(0).map((directory) => rm(directory, { recursive: true, force: true }))); });
+afterAll(async () => { await Promise.all(historyDirectories.map((directory) => rm(directory, { recursive: true, force: true }))); });
 function git(directory: string, ...args: string[]) {
   return execFileSync("git", ["-C", directory, ...args], { encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] }).trim();
 }
@@ -16,25 +20,43 @@ async function put(directory: string, file: string, contents: string) {
 }
 function commit(directory: string) {
   git(directory, "add", "--all");
-  git(directory, "-c", "user.name=Controller Test", "-c", "user.email=controller@localhost", "commit", "--quiet", "--allow-empty", "-m", "fixture");
+  git(directory, "-c", "user.name=Controller Test", "-c", "user.email=controller@localhost", "-c", "commit.gpgsign=false", "commit", "--quiet", "--allow-empty", "-m", "fixture");
   return git(directory, "rev-parse", "HEAD");
 }
-async function fixture(existing = false) {
+async function history(existing: boolean, candidate?: "infrastructure" | "optional-deletion") {
   const directory = await mkdtemp(path.join(process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, "Temp", "opencode") : process.env.TMPDIR ?? "/tmp", "shade-controller-"));
-  fixtures.push(directory);
+  historyDirectories.push(directory);
   git(directory, "init", "--quiet");
-  git(directory, "config", "core.autocrlf", "false");
+  // Keep disposable history local and avoid maintenance children during fixture commits/fetches.
+  await appendFile(path.join(directory, ".git/config"), "\n[core]\n\tautocrlf = false\n[maintenance]\n\tauto = false\n");
   await put(directory, "README.md", "trusted controller base");
   if (existing) {
     await put(directory, "shades/aurora/shade.json", '{"id":"aurora","author":{"github":"alice"}}');
     await put(directory, "shades/aurora/theme.json", "{}");
+    if (candidate === "optional-deletion") await put(directory, "shades/aurora/background.png", "image");
   }
   const base = commit(directory);
-  await put(directory, "shades/aurora/shade.json", '{"id":"aurora","author":{"github":"alice"}}');
-  await put(directory, "shades/aurora/theme.json", '{"changed":true}');
+  if (candidate === "optional-deletion") await rm(path.join(directory, "shades/aurora/background.png"));
+  else {
+    await put(directory, "shades/aurora/shade.json", '{"id":"aurora","author":{"github":"alice"}}');
+    await put(directory, "shades/aurora/theme.json", '{"changed":true}');
+  }
+  if (candidate === "infrastructure") await put(directory, "README.md", "unreviewed infrastructure");
   const head = commit(directory);
   git(directory, "update-ref", "refs/pull/17/head", head);
   git(directory, "switch", "--quiet", "--detach", base);
+  return { directory, base, head };
+}
+
+async function fixture(existing = false, candidate?: "infrastructure" | "optional-deletion") {
+  const key = `${existing}:${candidate ?? "shade"}`;
+  if (!histories.has(key)) histories.set(key, history(existing, candidate));
+  const seed = await histories.get(key)!;
+  const directory = await mkdtemp(path.join(path.dirname(seed.directory), "shade-controller-case-"));
+  fixtures.push(directory);
+  // Copy Git objects, index and refs; every case owns its files and mutable API state.
+  await cp(seed.directory, directory, { recursive: true });
+  const { base, head } = seed;
   git(directory, "remote", "add", "origin", directory);
   const repository = { id: 10, full_name: "owner/shades", default_branch: "main" };
   const headRepository = { id: 20, full_name: "alice/shades" };
@@ -86,9 +108,23 @@ async function fixture(existing = false) {
   return { input, routes, writes, reads, base, head, directory, sourceRun, pr, environment, approval };
 }
 
-test("the current controller approval permits only an approved-head status and exact-head squash merge", async () => {
+async function mergeFixture() {
   const f = await fixture();
-  const prepared = await prepareSubmission(f.input);
+  // Merge consumes serialized evidence across the approval gate. The integration
+  // tests below still produce that evidence through real preparation and Git reads.
+  const prepared: PreparedSubmission = {
+    base: f.base, head: f.head, shadeId: "aurora", operation: "new", author: "alice",
+    files: ["shades/aurora/shade.json", "shades/aurora/theme.json"],
+    repository: "owner/shades", repositoryId: 10, number: 17, controllerRunId: 200,
+    source: structuredClone(f.input.source),
+    approval: { environmentId: 40, environmentName: "shade-approval", reviewerId: 50, reviewerLogin: "Celestial-0" },
+  };
+  return { ...f, prepared };
+}
+
+test("the current controller approval permits only an approved-head status and exact-head squash merge", async () => {
+  const f = await mergeFixture();
+  const { prepared } = f;
   expect(await mergeSubmission({ ...f.input, prepared })).toEqual({ mergeSha: "c".repeat(40) });
   expect(f.writes).toEqual([
     { path: `/repos/owner/shades/statuses/${f.head}`, method: "POST", body: {
@@ -121,8 +157,8 @@ test("the sole maintainer's own submission uses the same approval path", async (
 
 test.each(["missing", "wrong-user", "wrong-user-id", "wrong-environment", "wrong-environment-name", "rejected", "object"])(
   "%s approval issues neither an approval status nor a merge", async (kind) => {
-    const f = await fixture();
-    const prepared = await prepareSubmission(f.input);
+    const f = await mergeFixture();
+    const { prepared } = f;
     const endpoint = "/repos/owner/shades/actions/runs/200/approvals";
     if (kind === "missing") f.routes[endpoint] = [];
     if (kind === "wrong-user") f.approval.user.login = "mallory";
@@ -138,8 +174,8 @@ test.each(["missing", "wrong-user", "wrong-user-id", "wrong-environment", "wrong
 
 test.each(["unprotected", "team", "extra-reviewer", "self-review-prevented", "missing-id", "changed-environment-id", "changed-reviewer-id"])(
   "%s environment fails before any status or merge", async (kind) => {
-    const f = await fixture();
-    const prepared = await prepareSubmission(f.input);
+    const f = await mergeFixture();
+    const { prepared } = f;
     const rule = f.environment.protection_rules[0]!;
     if (kind === "unprotected") f.environment.protection_rules = [];
     if (kind === "team") rule.reviewers[0]!.type = "Team";
@@ -154,8 +190,8 @@ test.each(["unprotected", "team", "extra-reviewer", "self-review-prevented", "mi
 );
 
 test.each(["input", "live"])("controller %s reruns cannot replay an approval", async (kind) => {
-  const f = await fixture();
-  const prepared = await prepareSubmission(f.input);
+  const f = await mergeFixture();
+  const { prepared } = f;
   if (kind === "input") f.input.controllerAttempt = 2;
   else f.routes["/repos/owner/shades/actions/runs/200"].run_attempt = 2;
   await expect(mergeSubmission({ ...f.input, prepared })).rejects.toThrow(/reruns|attempt/);
@@ -197,8 +233,8 @@ test.each([
   "workflow-id", "workflow-path", "workflow-disabled", "attempt", "superseded", "failed",
   "wrong-event", "wrong-repository", "wrong-head-repository", "wrong-head", "missing-job", "failed-job", "duplicate-job", "incomplete-jobs",
 ])("%s source validation cannot grant an approval status or merge", async (kind) => {
-  const f = await fixture();
-  const prepared = await prepareSubmission(f.input);
+  const f = await mergeFixture();
+  const { prepared } = f;
   const workflow = f.routes["/repos/owner/shades/actions/workflows/validate-pr.yml"];
   const jobs = f.routes["/repos/owner/shades/actions/runs/100/attempts/2/jobs?per_page=100&page=1"];
   if (kind === "workflow-id") workflow.id = 31;
@@ -221,8 +257,8 @@ test.each([
 
 test.each(["ambiguous", "absent", "draft", "closed", "wrong-base-branch", "wrong-base-repository", "stale-head", "stale-base", "checkout", "fetched-head", "prepared-scope"])(
   "%s PR state cannot issue an approval status or merge", async (kind) => {
-    const f = await fixture();
-    const prepared = await prepareSubmission(f.input);
+    const f = await mergeFixture();
+    const { prepared } = f;
     const list = "/repos/owner/shades/pulls?state=open&base=main&per_page=100&page=1";
     if (kind === "ambiguous") f.routes[list].push({ ...f.pr, number: 18 });
     if (kind === "absent") f.routes[list] = [];
@@ -241,8 +277,8 @@ test.each(["ambiguous", "absent", "draft", "closed", "wrong-base-branch", "wrong
 );
 
 test.each(["conflict", "unexpected-status", "not-merged", "invalid-sha"])("merge %s cannot produce a publication source", async (kind) => {
-  const f = await fixture();
-  const prepared = await prepareSubmission(f.input);
+  const f = await mergeFixture();
+  const { prepared } = f;
   f.routes["/repos/owner/shades/pulls/17/merge"] = kind === "conflict" ? new Response("head changed", { status: 409 })
     : kind === "unexpected-status" ? Response.json({ merged: true, sha: "c".repeat(40) }, { status: 202 })
     : { merged: kind !== "not-merged", sha: kind === "invalid-sha" ? "evil\nsource=injected" : "c".repeat(40) };
@@ -251,8 +287,8 @@ test.each(["conflict", "unexpected-status", "not-merged", "invalid-sha"])("merge
 });
 
 test.each(["source", "head", "base", "approval"])("a changed %s after the approval status prevents the merge", async (kind) => {
-  const f = await fixture();
-  const prepared = await prepareSubmission(f.input);
+  const f = await mergeFixture();
+  const { prepared } = f;
   f.routes[`/repos/owner/shades/statuses/${f.head}`] = () => {
     if (kind === "source") f.routes["/repos/owner/shades/actions/runs/100"] = { ...f.sourceRun, run_attempt: 3 };
     if (kind === "head") f.pr.head.sha = "d".repeat(40);
@@ -266,34 +302,39 @@ test.each(["source", "head", "base", "approval"])("a changed %s after the approv
 
 test.each(["infrastructure", "optional-deletion"])(
   "successful source checks cannot substitute for real Git %s inspection", async (kind) => {
-    const f = await fixture(true);
-    git(f.directory, "switch", "--quiet", "--detach", f.head);
-    if (kind === "infrastructure") await put(f.directory, "README.md", "unreviewed infrastructure");
+    const f = await fixture(true, kind === "optional-deletion" ? "optional-deletion" : "infrastructure");
     if (kind === "optional-deletion") {
-      // Make the optional image part of the real base, then remove it in the candidate.
-      git(f.directory, "switch", "--quiet", "--detach", f.base);
-      await put(f.directory, "shades/aurora/background.png", "image");
-      f.base = commit(f.directory);
-      f.pr.base.sha = f.base;
-      f.routes["/repos/owner/shades/git/ref/heads/main"].object.sha = f.base;
-      await rm(path.join(f.directory, "shades/aurora/background.png"));
+      const candidate = { repository: f.directory, base: f.base, head: f.head, author: "alice", labels: [], approvals: [] };
+      expect(checkContribution(candidate).allowed).toBe(true);
+      expect(() => inspectAutomaticSubmission(candidate)).toThrow(/deletions|renames/);
+      expect(classifyAutomaticSubmission(candidate)).toEqual({ kind: "manual-only" });
     }
-    const head = commit(f.directory);
-    f.input.source.head = head;
-    f.sourceRun.head_sha = head;
-    f.pr.head.sha = head;
-    for (const job of f.routes["/repos/owner/shades/actions/runs/100/attempts/2/jobs?per_page=100&page=1"].jobs) job.head_sha = head;
-    git(f.directory, "update-ref", "refs/pull/17/head", head);
-    git(f.directory, "switch", "--quiet", "--detach", f.base);
     await expect(prepareSubmission(f.input, { skipIneligible: true })).resolves.toBeUndefined();
     await expect(prepareSubmission(f.input)).rejects.toThrow(/Scope|Attribution|canonical|deletions|renames/);
     expect(f.writes).toEqual([]);
+    expect(f.reads.some((endpoint) => endpoint.includes("/environments/"))).toBe(false);
+    if (kind === "optional-deletion") {
+      // Plausible serialized evidence must not replace a fresh strict merge inspection.
+      const evidence: PreparedSubmission = {
+        base: f.base, head: f.head, shadeId: "aurora", operation: "update", author: "alice", files: ["shades/aurora/background.png"],
+        repository: "owner/shades", repositoryId: 10, number: 17, controllerRunId: 200, source: f.input.source,
+        approval: { environmentId: 40, environmentName: "shade-approval", reviewerId: 50, reviewerLogin: "Celestial-0" },
+      };
+      await expect(mergeSubmission({ ...f.input, prepared: evidence })).rejects.toThrow(/deletions|renames/);
+      expect(f.writes).toEqual([]);
+    }
     expect(git(f.directory, "rev-parse", "HEAD")).toBe(f.base);
   },
 );
 
 test("maintenance validation skips Shade approval even when no approval environment is configured", async () => {
   const f = await fixture();
+  // An unchanged, structurally invalid Shade tree must not be inspected for maintenance.
+  await put(f.directory, "shades/unchecked/nested/file.txt", "not a canonical bundle");
+  f.base = commit(f.directory);
+  f.pr.base.sha = f.base;
+  f.routes["/repos/owner/shades/git/ref/heads/main"].object.sha = f.base;
+  f.routes["/repos/owner/shades/pulls/17"].labels = [{ name: "override-scope" }];
   await put(f.directory, "README.md", "maintenance only");
   const head = commit(f.directory);
   f.input.source.head = head;
@@ -335,6 +376,27 @@ test("maintenance validation skips Shade approval even when no approval environm
   expect(await readFile(output, "utf8")).toBe("");
 });
 
+test("classified preparation rejects an unauthorized single-Shade candidate without outputs or writes", async () => {
+  const f = await fixture();
+  f.pr.user.login = "mallory";
+  const event = path.join(f.directory, "event.json");
+  const output = path.join(f.directory, "output");
+  const summary = path.join(f.directory, "summary");
+  await writeFile(event, JSON.stringify({ workflow_run: f.sourceRun }));
+  await writeFile(output, "");
+  await writeFile(summary, "");
+  await expect(runApprovalController({ mode: "prepare", directory: f.directory, fetch: f.input.fetch, environment: {
+    GITHUB_REPOSITORY: "owner/shades", GH_TOKEN: "test", GITHUB_RUN_ID: "200", GITHUB_RUN_ATTEMPT: "1",
+    GITHUB_EVENT_NAME: "workflow_run", GITHUB_REF: "refs/heads/main",
+    GITHUB_WORKFLOW_REF: "owner/shades/.github/workflows/approve-submission.yml@refs/heads/main",
+    GITHUB_EVENT_PATH: event, GITHUB_OUTPUT: output, GITHUB_STEP_SUMMARY: summary,
+  } })).rejects.toThrow(/ownership/i);
+  expect(await readFile(output, "utf8")).toBe("");
+  expect(await readFile(summary, "utf8")).toBe("");
+  expect(f.reads.some((endpoint) => endpoint.includes("/environments/"))).toBe(false);
+  expect(f.writes).toEqual([]);
+});
+
 test("source jobs and live PR resolution paginate instead of trusting an incomplete first page", async () => {
   const f = await fixture();
   const jobsKey = "/repos/owner/shades/actions/runs/100/attempts/2/jobs?per_page=100&page=";
@@ -357,16 +419,16 @@ test("missing environment protection is rejected before the approval gate can ru
 });
 
 test("an unconfirmed status prevents merge and publication", async () => {
-  const f = await fixture();
-  const prepared = await prepareSubmission(f.input);
+  const f = await mergeFixture();
+  const { prepared } = f;
   f.routes[`/repos/owner/shades/statuses/${f.head}`] = {};
   await expect(mergeSubmission({ ...f.input, prepared })).rejects.toThrow();
   expect(f.writes.map((write) => write.method)).toEqual(["POST"]);
 });
 
 test.each(["untrusted-workflow", "bad-encoding", "oversized", "injected-sha"])("command rejects %s without outputs or writes", async (kind) => {
-  const f = await fixture();
-  const prepared = await prepareSubmission(f.input);
+  const f = await mergeFixture();
+  const { prepared } = f;
   if (kind === "injected-sha") prepared.head = `${f.head}\ninjected=success`;
   const output = path.join(f.directory, "output");
   await writeFile(output, "");

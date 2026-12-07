@@ -1,4 +1,4 @@
-import { converter, parse } from "culori";
+import { interpretLiteralColor } from "../literal-color.js";
 import type { ContrastReport, ThemeColorMap } from "../types.js";
 
 export interface RgbaColor {
@@ -8,25 +8,13 @@ export interface RgbaColor {
   a: number;
 }
 
-const toRgb = converter("rgb");
-
 /** Literal colors only: no contextual values, expressions, comments or escapes. */
 export function parseToRgb(value: string): RgbaColor | null {
-  if (typeof value !== "string") return null;
-  const literal = value.trim();
-  if (!literal || literal.length > 128 || /[;{}\r\n\\]|\/\*|\b(?:var|env|calc)\s*\(/i.test(literal)) return null;
-  // Keep the public format set explicit even if Culori gains more parsers.
-  if (!/^(?:#[\da-f]+|[a-z]+|(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\([^()]+\))$/i.test(literal)) return null;
-  try {
-    const parsed = parse(literal);
-    if (!parsed) return null;
-    const rgb = toRgb(parsed);
-    if (!rgb || ![rgb.r, rgb.g, rgb.b, rgb.alpha ?? 1].every(Number.isFinite)) return null;
-    const byte = (n: number) => Math.round(Math.max(0, Math.min(1, n)) * 255);
-    return { r: byte(rgb.r), g: byte(rgb.g), b: byte(rgb.b), a: Math.max(0, Math.min(1, rgb.alpha ?? 1)) };
-  } catch {
-    return null;
-  }
+  const interpreted = interpretLiteralColor(value);
+  if (!interpreted) return null;
+  const { rgb } = interpreted;
+  const byte = (n: number) => Math.round(Math.max(0, Math.min(1, n)) * 255);
+  return { r: byte(rgb.r), g: byte(rgb.g), b: byte(rgb.b), a: Math.max(0, Math.min(1, rgb.alpha)) };
 }
 
 export function isValidCssColor(value: string): boolean {

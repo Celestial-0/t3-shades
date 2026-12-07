@@ -1,6 +1,6 @@
 {
   "name": "t3-shades",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "description": "Install, pack, and validate community themes (Shades) for T3 Code.",
   "license": "MIT",
   "repository": {

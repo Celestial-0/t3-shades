@@ -4,7 +4,7 @@ The gallery is a static Next.js marketplace in the Bun/Turborepo workspace. From
 
 [MARKETPLACE.md](MARKETPLACE.md) describes the catalog, preview, shell, asset-path and build contracts. Before changing app code, read the relevant installed Next.js guides in `node_modules/next/dist/docs/`.
 
-Detail pages copy `bunx t3-shades@latest install <id>` as the primary release command and retain an explicitly local source-checkout fallback. Package publication is not confirmed by local code or tests. Matching agent copy uses Core's guarded CLI dry-run/install flow and requires separate confirmation before applying a Shade. See the [source and preservation contract](MARKETPLACE.md#detailguide-integration-contract) for overrides and verification limits.
+Detail pages copy `bunx t3-shades@latest install <id>` as the primary release command and retain an explicitly local source-checkout fallback. Package publication is not confirmed by local code or tests. Gallery and detail agent copy share a concise, server-prepared request using Core's validated command builder and guarded CLI dry-run/install flow, with separate confirmation before applying a Shade. The CLI `prompt` command adds richer source and expected-hash context. See the [source and preservation contract](MARKETPLACE.md#detailguide-integration-contract) for overrides and verification limits.
 
 The shared navigation also links to `/install/` for installation, updates, removal and troubleshooting, and `/about/` for project background, the maintainer and catalog-derived credits. Both pages use the same site appearance and export as static routes.
 
@@ -38,7 +38,6 @@ lib/
 hooks/
   core/
     gallery/        # useGalleryQuery: URL query subscription and actions
-    shade-detail/   # useAgentPrompt: current-origin download URLs
 ```
 
 Keep unit tests beside their feature's library modules. Hooks own React state and browser subscriptions; library modules own non-React behavior and data contracts. The catalog reader runs only on the server or during builds. Client code imports catalog types and asset paths directly from their individual modules. Use direct `@/lib/core/<feature>/<file>` and `@/hooks/core/<feature>/<file>` imports from app code, and relative paths in scripts outside this package. The shared `lib/utils.ts` path remains the shadcn utility alias.

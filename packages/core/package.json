@@ -1,6 +1,6 @@
 {
   "name": "@t3-shades/core",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "description": "Schema validation, CSS/image safety checks, and registry builder for T3 Shades.",
   "license": "MIT",
   "repository": {

@@ -2,7 +2,6 @@ import { createHash } from "node:crypto";
 import fs, {
   lstat,
   mkdir,
-  readFile,
   readdir,
   realpath,
   rm,
@@ -10,11 +9,10 @@ import fs, {
 } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { isDeepStrictEqual } from "node:util";
 import { zipSync, type Zippable } from "fflate";
 import sharp from "sharp";
-import { buildInstallCommand, buildRegistryIndex } from "../../packages/core/src/registry/registry";
-import { validateShadeManifest, validateThemeFile } from "../../packages/core/src/validation/validate";
+import { buildInstallCommand } from "../../packages/core/src/registry/registry";
+import { captureRegistrySources } from "../../packages/core/src/sources/registry";
 import { resolvePreviewColors } from "../../packages/core/src/registry/palette";
 import {
   assertSafeDirectory,
@@ -28,51 +26,8 @@ import type {
   MarketplaceCatalog,
 } from "../../apps/web/lib/core/catalog/catalog-types";
 
-const MAX_JSON_BYTES = 1024 * 1024;
-const MAX_IMAGE_BYTES = 16 * 1024 * 1024;
-const sourceNames =
-  /^(?:theme\.json|shade\.json|background\.(?:jpe?g|png|webp))$/;
-const safeId = /^[a-z0-9][a-z0-9-]{0,47}$/;
-const reservedId = /^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\.|$)/i;
 const hash = (bytes: Uint8Array) =>
   createHash("sha256").update(bytes).digest("hex");
-
-async function assertRegular(file: string, maxBytes: number) {
-  const stat = await lstat(file);
-  if (
-    !stat.isFile() ||
-    stat.isSymbolicLink() ||
-    stat.size === 0 ||
-    stat.size > maxBytes
-  ) {
-    throw new Error(`Not a bounded regular source file: ${file}`);
-  }
-}
-
-/** Preflight before core reads: no links, special files, unbounded JSON or extra paths. */
-async function preflight(root: string) {
-  const shades = path.join(root, "shades");
-  const rootStat = await lstat(shades);
-  if (!rootStat.isDirectory() || rootStat.isSymbolicLink())
-    throw new Error("Unsafe shades directory");
-  for (const dir of await readdir(shades, { withFileTypes: true })) {
-    if (
-      !safeId.test(dir.name) ||
-      reservedId.test(dir.name) ||
-      !dir.isDirectory() ||
-      dir.isSymbolicLink()
-    )
-      throw new Error(`Unsafe Shade directory: ${dir.name}`);
-    for (const file of await readdir(path.join(shades, dir.name))) {
-      if (!sourceNames.test(file))
-        throw new Error(`Unexpected source file: ${file}`);
-      await assertRegular(
-        path.join(shades, dir.name, file),
-        file.endsWith(".json") ? MAX_JSON_BYTES : MAX_IMAGE_BYTES,
-      );
-    }
-  }
-}
 
 function attribution(entry: RegistryEntry) {
   return `${entry.name} (${entry.id})\nTheme author: ${entry.author.name ?? entry.author.github} (@${entry.author.github})\nTheme-code license: ${entry.license}\n${entry.artwork ? `Artwork source: ${entry.artwork.source}\nArtwork credit: ${entry.artwork.credit ?? "Not separately declared"}\nArtwork license: ${entry.artwork.license}\n` : "No sidecar artwork.\n"}Artwork rights are separate from theme-code licensing. Seed fan-art redistribution rights are not established; maintainer review is required before public redistribution. This local bundle does not grant additional rights.\nDeclared T3 Code version: ${entry.compatibility?.t3CodeVersion ?? "Not declared"}; not a tested compatibility guarantee.\n`;
@@ -112,17 +67,16 @@ export async function prepareMarketplace(
   const root = await realpath(repoRoot);
   const registryFile = path.join(root, "registry/index.json");
   await regularFileInfo(registryFile);
-  await preflight(root);
-  // Core validates every manifest and the resulting registry; keep one metadata contract.
-  const { index } = await buildRegistryIndex(root, {
-    repository: source.repository ?? process.env.T3_SHADES_REPO,
-    sourceRevision: source.sourceRevision ?? process.env.T3_SHADES_SOURCE_REVISION,
-  });
   const files = new Map<string, Uint8Array>();
   const outputPaths = new Set<string>();
   const catalog: MarketplaceCatalog = { schemaVersion: 1, shades: [] };
   const encoder = new TextEncoder();
-  for (const entry of index.shades) {
+  // Core owns bounded source acceptance. Consume one detached accepted bundle at a
+  // time; output maps retain their existing aggregate cost, never source authority.
+  const { index, checkpoint } = await captureRegistrySources(root, {
+    repository: source.repository ?? process.env.T3_SHADES_REPO,
+    sourceRevision: source.sourceRevision ?? process.env.T3_SHADES_SOURCE_REVISION,
+  }, async ({ entry, validation, originals }) => {
     const add = (filename: string, bytes: Uint8Array): CatalogAsset => {
       const relative = `${entry.id}/${filename}`;
       const key = relative.toLowerCase();
@@ -137,44 +91,8 @@ export async function prepareMarketplace(
         sha256: hash(bytes),
       };
     };
-    const readSource = async (relative: string, expected: string) => {
-      if (
-        relative !== `shades/${entry.id}/${expected}` ||
-        !sourceNames.test(expected)
-      )
-        throw new Error("Noncanonical source path");
-      const absolute = path.join(root, relative);
-      await assertRegular(
-        absolute,
-        expected.endsWith(".json") ? MAX_JSON_BYTES : MAX_IMAGE_BYTES,
-      );
-      if ((await realpath(absolute)) !== absolute)
-        throw new Error("Source escaped containment");
-      return readFile(absolute);
-    };
-    const themeBytes = await readSource(entry.files.theme, "theme.json");
-    const manifestBytes = await readSource(entry.files.shade, "shade.json");
-    let rawManifest: unknown;
-    try {
-      rawManifest = JSON.parse(manifestBytes.toString("utf8"));
-    } catch {
-      throw new Error(`Manifest changed during preparation: ${entry.id}`);
-    }
-    // Copy current bytes only when they still describe the validated Registry entry.
-    const currentMetadata = validateShadeManifest(rawManifest, entry.id).manifest;
-    const entryMetadata = validateShadeManifest(
-      { ...entry, schemaVersion: 1 }, entry.id,
-    ).manifest;
-    if (
-      !currentMetadata ||
-      !entryMetadata ||
-      !isDeepStrictEqual(currentMetadata, entryMetadata)
-    )
-      throw new Error(`Manifest changed during preparation: ${entry.id}`);
-    if (hash(themeBytes) !== entry.sha256.theme)
-      throw new Error("Theme changed during preparation");
-    const validatedTheme = validateThemeFile(JSON.parse(themeBytes.toString("utf8"))).theme;
-    if (!validatedTheme) throw new Error("Invalid theme during preparation");
+    const themeBytes = originals.theme;
+    const manifestBytes = originals.shade;
     const theme = add(`${entry.id}.json`, themeBytes);
     // Underscores cannot occur in a Shade ID, including on case-insensitive filesystems.
     const manifest = add("_manifest.json", manifestBytes);
@@ -184,26 +102,15 @@ export async function prepareMarketplace(
       [`${entry.id}.json`]: themeBytes,
       [manifest.filename]: manifestBytes,
     };
-    if (entry.backgroundFile && entry.files.background) {
-      const bytes = await readSource(
-        entry.files.background,
-        entry.backgroundFile,
-      );
-      if (hash(bytes) !== entry.sha256.background)
-        throw new Error("Background changed during preparation");
+    if (entry.backgroundFile && originals.background) {
+      const bytes = originals.background;
       const extension = path
         .extname(entry.backgroundFile)
         .replace(".jpeg", ".jpg");
-      const image = sharp(bytes, {
+      const derivative = await sharp(bytes, {
         limitInputPixels: 40_000_000,
         failOn: "warning",
-      });
-      const metadata = await image.metadata();
-      const format =
-        metadata.format === "jpeg" ? ".jpg" : `.${metadata.format}`;
-      if (format !== extension || !metadata.width || !metadata.height)
-        throw new Error("Invalid raster sidecar");
-      const derivative = await image
+      })
         .rotate()
         .resize({
           width: 1200,
@@ -232,7 +139,7 @@ export async function prepareMarketplace(
     );
     const shade: CatalogShade = {
       ...entry,
-      previewColors: resolvePreviewColors(validatedTheme),
+      previewColors: resolvePreviewColors(validation.theme),
       assets: {
         theme,
         manifest,
@@ -244,7 +151,7 @@ export async function prepareMarketplace(
       },
     };
     catalog.shades.push(shade);
-  }
+  });
   files.set(
     "catalog.json",
     encoder.encode(`${JSON.stringify(catalog, null, 2)}\n`),
@@ -276,14 +183,22 @@ export async function prepareMarketplace(
       await mkdir(path.dirname(target), { recursive: true });
       await writeFile(target, bytes);
     }
-    try {
-      const previous = await lstat(outputDirectory);
-      if (!previous.isDirectory() || previous.isSymbolicLink())
-        throw new Error("Unsafe generated output directory");
-      await fs.rename(outputDirectory, backup);
-      hadPrevious = true;
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    const previous = await lstat(outputDirectory).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== "ENOENT") throw error;
+      return null;
+    });
+    if (previous && (!previous.isDirectory() || previous.isSymbolicLink()))
+      throw new Error("Unsafe generated output directory");
+    // Fixed exact-byte/membership baseline, checked after staging and immediately
+    // before the first replacement. No lock or post-checkpoint guarantee is implied.
+    await checkpoint();
+    if (previous) {
+      try {
+        await fs.rename(outputDirectory, backup);
+        hadPrevious = true;
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      }
     }
     try {
       await fs.rename(staging, outputDirectory);

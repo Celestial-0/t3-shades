@@ -1,12 +1,11 @@
 import { buildInstallCommand } from "@t3-shades/core"
 import { CopyText } from "./copy-text"
-import { DetailAgentPrompt } from "./detail-agent-prompt"
 import { detailAgentInstructions } from "@/lib/core/shade-detail/detail-install"
 import type { CatalogShade } from "@/lib/core/catalog/catalog-types"
 
 export function DetailInstall({ shade }: { shade: CatalogShade }) {
   const { id } = shade
-  const agent = detailAgentInstructions(shade)
+  const agentText = detailAgentInstructions(id)
   const commands = [
     "# Run from a trusted t3-shades source checkout with Bun installed.",
     "bun install",
@@ -88,15 +87,10 @@ export function DetailInstall({ shade }: { shade: CatalogShade }) {
             Review this prompt before sharing it with your agent. It uses the
             same CLI with a dry-run, verification and preservation checks.
             Package or validation failures stop installation. Applying the Shade
-            requires separate confirmation; marketplace URLs provide bundle
-            context only.
+            requires separate confirmation.
           </p>
         </div>
-        <DetailAgentPrompt
-          key={id}
-          text={agent.text}
-          downloadPaths={agent.downloadPaths}
-        />
+        <CopyText key={id} label="agent prompt" text={agentText} />
       </section>
     </>
   )

@@ -1,29 +1,21 @@
-import { converter, getMode, parse } from "culori";
+import { converter } from "culori";
+import { interpretLiteralColor } from "../literal-color.js";
 import type { RegistryEntry, ShadePreviewColors, ShadeSwatches, ThemeAppearance, ThemeColorMap, ThemeFileV1 } from "../types.js";
-import { isValidCssColor } from "../validation/color.js";
 import defaults from "./palette-defaults.json" with { type: "json" };
 
 const toOklch = converter("oklch");
-const toRgb = converter("rgb");
 
 /** No RGB-byte or hex intermediary; ordinary conversion preserves wide-gamut channels. */
 function serializeColor(value: string): string {
-  if (!isValidCssColor(value)) throw new Error("Invalid literal palette color");
-  const literal = value.trim();
-  const parsed = parse(literal)!;
-  // CSS missing components have zero used values outside interpolation. Omitted alpha is opaque.
-  const channels = Object.fromEntries(getMode(parsed.mode).channels.map((channel) => [
-    channel,
-    Reflect.get(parsed, channel) ?? (channel === "alpha" && !/\/\s*none\s*\)$/i.test(literal) ? 1 : 0)
-  ]));
-  const source = { ...parsed, ...channels };
+  const interpreted = interpretLiteralColor(value);
+  if (!interpreted) throw new Error("Invalid literal palette color");
+  const { source, rgb } = interpreted;
   const bound = (channel: number) => Math.max(0, Math.min(1, channel));
   let color = toOklch(source);
   if (!color || ![color.l, color.c, color.h ?? 0, color.alpha ?? 1].every(Number.isFinite)) {
     // Keep accepted extreme literals usable when the direct floating-point math overflows.
     // Only this fallback bounds RGB; normal wide-gamut values retain the direct result.
-    const rgb = toRgb(source);
-    color = rgb && toOklch({ mode: "rgb", r: bound(rgb.r), g: bound(rgb.g), b: bound(rgb.b), alpha: rgb.alpha });
+    color = toOklch({ mode: "rgb", r: bound(rgb.r), g: bound(rgb.g), b: bound(rgb.b), alpha: rgb.alpha });
   }
   if (!color || ![color.l, color.c, color.h ?? 0, color.alpha ?? 1].every(Number.isFinite)) {
     throw new Error("Invalid numeric palette color");

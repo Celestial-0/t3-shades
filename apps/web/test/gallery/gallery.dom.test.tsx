@@ -28,7 +28,7 @@ function installInstructions(shades: CatalogShade[]) {
       shade.id,
       {
         command: buildInstallCommand(shade.id),
-        agentText: detailAgentInstructions(shade).text,
+        agentText: detailAgentInstructions(shade.id),
       },
     ])
   )
@@ -150,7 +150,7 @@ test("gallery cards copy the detail-page Bun command and agent request for the m
       await act(async () => {
         fireEvent.click(agent)
       })
-      expect(copied).toBe(detailAgentInstructions(item).text)
+      expect(copied).toBe(detailAgentInstructions(item.id))
     }
   } finally {
     if (originalClipboard)
