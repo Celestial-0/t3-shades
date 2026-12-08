@@ -25,10 +25,10 @@ test("the built executable reads its relocated package metadata rather than a ch
     assert.equal(version.status, 0, version.stderr);
     assert.equal(version.stderr, "");
     assert.deepEqual(JSON.parse(version.stdout), { name: "t3-shades", version: "7.8.9-relocated-test" });
-    const help = cli(["help", "skill", "install", "--json"], f.root, {}, bin);
+    const help = cli(["help", "skills", "install", "--json"], f.root, {}, bin);
     assert.equal(help.status, 0, help.stderr);
     assert.equal(help.stderr, "");
-    assert.equal(JSON.parse(help.stdout).command, "skill install");
+    assert.equal(JSON.parse(help.stdout).command, "skills install");
     assert.match(JSON.parse(help.stdout).help, /\.agents\/skills/);
   } finally { await f.cleanup(); }
 });

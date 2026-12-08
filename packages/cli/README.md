@@ -62,16 +62,16 @@ The error schema is versioned independently of the package. Codes identify the f
 This package ships the `create-t3-shade` agent skill and its [theme reference](skills/create-t3-shade/theme-reference.md). From a source checkout, build first and use:
 
 ```sh
-bun packages/cli/dist/bin.js skill install --dir .agents/skills --dry-run
+bun packages/cli/dist/bin.js skills install --dir .agents/skills --dry-run
 ```
 
 Review the selected skill and destination, then install separately with the same parent:
 
 ```sh
-bun packages/cli/dist/bin.js skill install --dir .agents/skills
+bun packages/cli/dist/bin.js skills install --dir .agents/skills
 ```
 
-The default is `<current-directory>/.agents/skills/create-t3-shade`. `skill install [skill-name] --dir <skills-parent>` chooses another agent's project or user skills directory, such as `.claude/skills` or `.cursor/skills`; it appends the selected skill name. It preserves local edits unless `--force` is explicit, supports `--dry-run` and `--json`, and does not use the themes-directory environment variables. `skill [skill-name]` prints all instruction files for that skill without writing anything. Omitting the name still selects `create-t3-shade`.
+The default is `<current-directory>/.agents/skills/create-t3-shade`. `skills install [skill-name] --dir <skills-parent>` chooses another agent's project or user skills directory, such as `.claude/skills` or `.cursor/skills`; it appends the selected skill name. It preserves local edits unless `--force` is explicit, supports `--dry-run` and `--json`, and does not use the themes-directory environment variables. `skills [skill-name]` prints all instruction files for that skill without writing anything. Omitting the name still selects `create-t3-shade`. Run `skills --help` to see both operations and `help skills install` for installation options.
 
 Reload your agent's skills, then invoke `$create-t3-shade /path/to/wallpaper.png` (or `/create-t3-shade` in agents with slash commands). The agent interprets the image, authors a dark palette and wallpaper CSS by default, and validates the result. It also accepts attachments, direct image URLs and follow-up refinements. Creation saves personal files and dry-runs installation; it installs only when requested. Selecting the theme in T3 Code remains a separate step.
 
@@ -105,16 +105,16 @@ The commands above describe this checkout. After a release containing them is pu
 Install the separate [contribution skill](skills/contribute-t3-shade/SKILL.md), including its [PR template](skills/contribute-t3-shade/pr-template.md), from a built checkout:
 
 ```sh
-bun packages/cli/dist/bin.js skill install contribute-t3-shade --dir .agents/skills --dry-run
+bun packages/cli/dist/bin.js skills install contribute-t3-shade --dir .agents/skills --dry-run
 ```
 
 Review the preview, then install separately with the same skill and destination:
 
 ```sh
-bun packages/cli/dist/bin.js skill install contribute-t3-shade --dir .agents/skills
-bun packages/cli/dist/bin.js skill contribute-t3-shade --json
+bun packages/cli/dist/bin.js skills install contribute-t3-shade --dir .agents/skills
+bun packages/cli/dist/bin.js skills contribute-t3-shade --json
 ```
 
 The destination is `.agents/skills/contribute-t3-shade`. Reload your agent's skills and invoke `$contribute-t3-shade "Northern Lights"` (or `/contribute-t3-shade`). Supply an existing theme name, ID or path. The skill finds its JSON/sidecar, asks for missing identity and rights facts, preserves source files and update metadata, prepares one bundle, and records actual validation and T3 Code testing limitations. It needs a trusted source checkout for the contribution checks.
 
-The default result is the bundle and an untracked local PR draft at `.scratch/contribute-<id>/pr.md`. Opening a GitHub PR requires an explicit response choosing GitHub after local preparation. Maintainer approval and publication remain governed by [CONTRIBUTING.md](https://github.com/Celestial-0/t3-shades/blob/main/CONTRIBUTING.md). Once a release containing this skill is published, the equivalent install command is `bunx t3-shades@latest skill install contribute-t3-shade`; source/archive checks do not confirm npm availability.
+The default result is the bundle and an untracked local PR draft at `.scratch/contribute-<id>/pr.md`. Opening a GitHub PR requires an explicit response choosing GitHub after local preparation. Maintainer approval and publication remain governed by [CONTRIBUTING.md](https://github.com/Celestial-0/t3-shades/blob/main/CONTRIBUTING.md). Once a release containing this skill is published, the equivalent install command is `bunx t3-shades@latest skills install contribute-t3-shade`; source/archive checks do not confirm npm availability.

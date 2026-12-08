@@ -47,7 +47,7 @@ export async function runCli(argv: string[], context: CliContext): Promise<CliRe
 }
 
 async function execute(argv: string[], context: CliContext, print: (line: string) => void): Promise<0 | 1 | void> {
-  const { values, command, route, args, help } = checkInvocation(argv, context.env);
+  const { values, route, args, help } = checkInvocation(argv, context.env);
   const [arg] = args;
   if (values.version) {
     print(values.json ? JSON.stringify(cliMetadata, null, 2) : cliMetadata.version);
@@ -60,7 +60,7 @@ async function execute(argv: string[], context: CliContext, print: (line: string
   }
   const repoRoot = findRepoRoot(context.cwd) ?? undefined;
   const themesDir = () => resolveThemesDir(values.dir, context);
-  const usesRegistry = command === "list" || command === "info" || command === "prompt" || (command === "install" && values.from === undefined);
+  const usesRegistry = route === "list" || route === "info" || route === "prompt" || (route === "install" && values.from === undefined);
   const sourceOpts = usesRegistry ? resolveSourceOptions({
     local: values.local,
     repository: values.repo,
@@ -68,7 +68,7 @@ async function execute(argv: string[], context: CliContext, print: (line: string
     repoRoot
   }, context.env, context.cwd) : {};
 
-  switch (command) {
+  switch (route) {
     case "list": {
       const appearance =
         values.appearance === "dark" || values.appearance === "light" ? values.appearance : undefined;
@@ -188,16 +188,17 @@ async function execute(argv: string[], context: CliContext, print: (line: string
       return;
     }
 
-    case "skill": {
-      const installing = arg === "install";
-      const name = resolveSkillName(installing ? args[1] : arg);
-      if (installing) {
-        const result = await installSkill(name, { dir: path.resolve(context.cwd, values.dir ?? ".agents/skills"), force: values.force, dryRun: values["dry-run"] });
-        print(values.json ? JSON.stringify(result, null, 2) : `${result.status.toUpperCase()}: ${result.name} -> ${result.directory}`);
-      } else {
-        const content = await printSkill(name);
-        print(values.json ? JSON.stringify({ name, content }, null, 2) : content);
-      }
+    case "skills": {
+      const name = resolveSkillName(arg);
+      const content = await printSkill(name);
+      print(values.json ? JSON.stringify({ name, content }, null, 2) : content);
+      return;
+    }
+
+    case "skills install": {
+      const name = resolveSkillName(arg);
+      const result = await installSkill(name, { dir: path.resolve(context.cwd, values.dir ?? ".agents/skills"), force: values.force, dryRun: values["dry-run"] });
+      print(values.json ? JSON.stringify(result, null, 2) : `${result.status.toUpperCase()}: ${result.name} -> ${result.directory}`);
       return;
     }
 
@@ -277,6 +278,6 @@ async function execute(argv: string[], context: CliContext, print: (line: string
     }
 
     default:
-      throw new CommandError("USAGE", `Unknown command "${command}". Run \`t3-shades --help\` for usage.`);
+      throw new CommandError("USAGE", `Unknown command "${route}". Run \`t3-shades --help\` for usage.`);
   }
 }

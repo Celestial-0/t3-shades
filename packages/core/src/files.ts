@@ -40,17 +40,22 @@ export async function assertSafeDirectory(directory: string, create = false): Pr
   }
 }
 
-export async function regularFileInfo(file: string) {
+async function fileInfo(file: string, allowHardlinks: boolean) {
   await assertSafeDirectory(path.dirname(file));
   try {
     const info = await lstat(file);
-    if (info.isSymbolicLink() || !info.isFile() || info.nlink > 1) throw new FileError("unsafe", file, `Unsafe file (link or non-regular file): ${file}`);
+    if (info.isSymbolicLink() || !info.isFile() || (!allowHardlinks && info.nlink > 1)) throw new FileError("unsafe", file, `Unsafe file (link or non-regular file): ${file}`);
     return info;
   } catch (err) { if (missing(err)) return null; throw err; }
 }
 
-export async function readBoundedFile(file: string, maxBytes: number, containedRoot?: string): Promise<Buffer> {
-  const before = await regularFileInfo(file);
+/** Shade inputs and user files retain strict single-link identity checks. */
+export async function regularFileInfo(file: string) {
+  return fileInfo(file, false);
+}
+
+async function readBoundedFileWithPolicy(file: string, maxBytes: number, containedRoot: string | undefined, allowHardlinks: boolean): Promise<Buffer> {
+  const before = await fileInfo(file, allowHardlinks);
   if (!before) throw new FileError("missing", file, `Missing file: ${file}`);
   if (before.size > maxBytes) throw new FileError("too-large", file, `File exceeds ${maxBytes} byte limit: ${file}`);
   if (containedRoot) {
@@ -61,7 +66,7 @@ export async function readBoundedFile(file: string, maxBytes: number, containedR
   const handle = await open(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
   try {
     const opened = await handle.stat();
-    if (!opened.isFile() || opened.nlink > 1 || opened.ino !== before.ino || opened.dev !== before.dev || opened.size > maxBytes) throw new FileError("changed", file, `File changed or exceeds size limit: ${file}`);
+    if (!opened.isFile() || (!allowHardlinks && opened.nlink > 1) || opened.ino !== before.ino || opened.dev !== before.dev || opened.size > maxBytes) throw new FileError("changed", file, `File changed or exceeds size limit: ${file}`);
     const chunks: Buffer[] = [];
     let total = 0;
     while (true) {
@@ -72,10 +77,19 @@ export async function readBoundedFile(file: string, maxBytes: number, containedR
       if (total > maxBytes) throw new FileError("too-large", file, `File exceeds ${maxBytes} byte limit: ${file}`);
       chunks.push(chunk.subarray(0, bytesRead));
     }
-    const after = await regularFileInfo(file);
+    const after = await fileInfo(file, allowHardlinks);
     if (!after || after.ino !== opened.ino || after.dev !== opened.dev || after.size !== opened.size || after.mtimeMs !== opened.mtimeMs) throw new FileError("changed", file, `File changed while reading: ${file}`);
     return Buffer.concat(chunks, total);
   } finally { await handle.close(); }
+}
+
+export async function readBoundedFile(file: string, maxBytes: number, containedRoot?: string): Promise<Buffer> {
+  return readBoundedFileWithPolicy(file, maxBytes, containedRoot, false);
+}
+
+/** Read package-owned resources from normal install layouts, where package managers may hardlink files. */
+export async function readBoundedPackageResource(file: string, maxBytes: number, packageRoot: string): Promise<Buffer> {
+  return readBoundedFileWithPolicy(file, maxBytes, packageRoot, true);
 }
 
 /** Regenerated artifacts may replace a regular file, but never follow a link. */

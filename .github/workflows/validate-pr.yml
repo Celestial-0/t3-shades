@@ -216,3 +216,44 @@ jobs:
 
       - name: Verify npm bytes, latest and public Shade dry-runs
         run: bun run verify:cli-release --public
+
+  consumer-smoke:
+    name: Packaged CLI smoke (${{ matrix.platform }})
+    needs: [policy]
+    if: always() && !cancelled() && github.event_name == 'pull_request'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: Linux
+            os: ubuntu-latest
+          - platform: Windows
+            os: windows-latest
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Fail closed when the prerequisite policy did not pass
+        if: needs.policy.result != 'success' || needs.policy.outputs.category == ''
+        run: exit 1
+
+      - name: Checkout checked revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.policy.outputs.head }}
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.4.5"
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Prepare exact candidate archives
+        run: bun run pack:cli
+
+      - name: Smoke exact candidate archives
+        run: bun run verify:cli-release --smoke

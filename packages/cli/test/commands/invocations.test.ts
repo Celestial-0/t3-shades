@@ -66,7 +66,7 @@ test("supplied blanks and malformed values are rejected even when help waives mi
       ["pack", "frost", "--tagline", "bad\u0007text"],
       ["pack", "frost", "--artwork-source", "javascript:bad"],
       ["info", "../bad-id"],
-      ["skill", "install", "unknown-skill"]
+      ["skills", "install", "unknown-skill"]
     ];
     for (const argv of invalid) {
       const result = cli([...argv, "--help"], f.repo);
@@ -79,6 +79,86 @@ test("supplied blanks and malformed values are rejected even when help waives mi
     assert.equal(missingAuthor.status, 1);
     assert.match(missingAuthor.stderr, /author|GITHUB_USER/);
     assert.deepEqual(await files(f.root), before);
+  } finally { await f.cleanup(); }
+});
+
+test("plural skills help exposes the read and install operations with scoped options", async () => {
+  const f = await cliFixture();
+  try {
+    const rootHelp = cli(["--help"], f.repo);
+    assert.equal(rootHelp.status, 0, rootHelp.stderr);
+    assert.match(rootHelp.stdout, /t3-shades skills install \[name\]/);
+    assert.match(rootHelp.stdout, /help skills install/);
+    assert.doesNotMatch(rootHelp.stdout, /t3-shades skill(?:\s|\[)/);
+
+    const skillsHelp = cli(["skills", "--help"], f.repo);
+    assert.equal(skillsHelp.status, 0, skillsHelp.stderr);
+    assert.match(skillsHelp.stdout, /t3-shades skills \[name\]/);
+    assert.doesNotMatch(skillsHelp.stdout, /t3-shades skill(?:\s|\[)/);
+    assert.match(skillsHelp.stdout, /skills install \[name\]/);
+    assert.match(skillsHelp.stdout, /--dir <path>/);
+    assert.match(skillsHelp.stdout, /--dry-run/);
+    assert.match(skillsHelp.stdout, /--force/);
+
+    const helpCommands = [
+      ["help", "skills", "install", "--json"],
+      ["skills", "install", "--help"]
+    ];
+    for (const argv of helpCommands) {
+      const result = cli(argv, f.repo);
+      assert.equal(result.status, 0, `${argv.join(" ")}\n${result.stderr}`);
+      assert.equal(result.stderr, "");
+      const text = argv.includes("--json") ? JSON.parse(result.stdout).help : result.stdout;
+      assert.match(text, /Usage: t3-shades skills install \[name\]/);
+      assert.match(text, /--dir <path>.*\.agents\/skills/);
+      assert.match(text, /--dry-run/);
+      assert.match(text, /--force/);
+      assert.match(text, /--json/);
+    }
+    assert.equal(JSON.parse(cli(["help", "skills", "install", "--json"], f.repo).stdout).command, "skills install");
+  } finally { await f.cleanup(); }
+});
+
+test("plural skills command reads and installs bundles while the removed spelling is unknown", async () => {
+  const f = await cliFixture();
+  try {
+    const defaultRead = cli(["skills"], f.repo);
+    assert.equal(defaultRead.status, 0, defaultRead.stderr);
+    assert.equal(defaultRead.stderr, "");
+    assert.ok(defaultRead.stdout.trim().length > 0);
+
+    const namedRead = cli(["--json", "skills", "contribute-t3-shade"], f.repo);
+    assert.equal(namedRead.status, 0, namedRead.stderr);
+    const readResult = JSON.parse(namedRead.stdout) as { name: string; content: string };
+    assert.equal(readResult.name, "contribute-t3-shade");
+    assert.match(readResult.content, /pr-template\.md/);
+
+    const parent = path.join(f.root, "agent skills");
+    const beforePreview = await files(f.root);
+    const preview = cli(["skills", "install", "--dir", parent, "--dry-run"], f.root);
+    assert.equal(preview.status, 0, preview.stderr);
+    assert.match(preview.stdout, /DRY-RUN: create-t3-shade/);
+    assert.deepEqual(await files(f.root), beforePreview);
+
+    const installed = cli(["--json", "skills", "install", "contribute-t3-shade", "--dir", parent], f.root);
+    assert.equal(installed.status, 0, installed.stderr);
+    assert.equal(installed.stderr, "");
+    const installResult = JSON.parse(installed.stdout) as { name: string; status: string; directory: string };
+    assert.deepEqual(installResult, {
+      name: "contribute-t3-shade",
+      status: "installed",
+      directory: path.join(parent, "contribute-t3-shade")
+    });
+    assert.ok((await readFile(path.join(installResult.directory, "pr-template.md"), "utf8")).length > 0);
+
+    const singular = cli(["skill", "install", "--help"], f.repo);
+    assert.equal(singular.status, 1);
+    assert.equal(singular.stdout, "");
+    assert.notEqual(singular.stderr, "");
+    const singularJson = cli(["--json", "skill", "install"], f.repo);
+    assert.equal(singularJson.status, 1);
+    assert.equal(singularJson.stdout, "");
+    assert.equal(JSON.parse(singularJson.stderr).error.code, "USAGE");
   } finally { await f.cleanup(); }
 });
 

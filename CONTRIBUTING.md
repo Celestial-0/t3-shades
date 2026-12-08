@@ -24,13 +24,13 @@ Click Agent Contribution to copy a short skill bootstrap instruction. It checks 
 After building the source checkout, preview the contribution skill installation:
 
 ```bash
-bun packages/cli/dist/bin.js skill install contribute-t3-shade --dir .agents/skills --dry-run
+bun packages/cli/dist/bin.js skills install contribute-t3-shade --dir .agents/skills --dry-run
 ```
 
 Review the selected skill and destination, then install separately with the same parent directory:
 
 ```bash
-bun packages/cli/dist/bin.js skill install contribute-t3-shade --dir .agents/skills
+bun packages/cli/dist/bin.js skills install contribute-t3-shade --dir .agents/skills
 ```
 
 Reload your agent's skills, then provide the name, ID or source path of an existing theme:
@@ -41,7 +41,7 @@ $contribute-t3-shade "Northern Lights"
 
 Use `/contribute-t3-shade` if your agent uses slash commands. The skill finds the actual theme files, asks for missing author/license/artwork information, preserves existing source files and update metadata, prepares one Shade bundle and runs the checks below. It writes a local PR draft at `.scratch/contribute-<id>/pr.md` with evidence and any blockers. GitHub submission requires an explicit choice after the draft is ready; maintainer approval still governs merging and publication. A name alone does not establish artwork rights or generate a replacement theme.
 
-The default install location is `.agents/skills/contribute-t3-shade`. Supply `--dir .claude/skills` or another skills parent for your agent, or inspect the instructions with `bun packages/cli/dist/bin.js skill contribute-t3-shade`. Use the source-checkout command until a release containing the skill is published; package availability is not established by local verification.
+The default install location is `.agents/skills/contribute-t3-shade`. Supply `--dir .claude/skills` or another skills parent for your agent, or inspect the instructions with `bun packages/cli/dist/bin.js skills contribute-t3-shade`. Use the source-checkout command until a release containing the skill is published; package availability is not established by local verification.
 
 ## Export and pack an existing theme
 

@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react"
 import { CopyButton } from "@/components/ui/copy-button"
 import { CodeBlock, CodeBlockContent } from "@/components/ui/code-block"
 
-const contributionSkillInstruction = `Check whether the contribute-t3-shade skill is available. If it is, use it for my existing T3 Code theme. If it is not, install it with: bunx t3-shades@latest skill install contribute-t3-shade. Reload the available skills, then use contribute-t3-shade. Ask me for the existing theme's name, ID, or source path if I have not provided one. If installation is unavailable, tell me rather than switching to a local checkout.`
+const contributionSkillInstruction = `Check whether the contribute-t3-shade skill is available. If it is, use it for my existing T3 Code theme. If it is not, install it with: bunx t3-shades@latest skills install contribute-t3-shade. Reload the available skills, then use contribute-t3-shade. Ask me for the existing theme's name, ID, or source path if I have not provided one. If installation is unavailable, tell me rather than switching to a local checkout.`
 
 export function ContributionSkill({ children }: { children: ReactNode }) {
   const [copyFailed, setCopyFailed] = useState(false)

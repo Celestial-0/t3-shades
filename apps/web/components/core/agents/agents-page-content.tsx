@@ -163,7 +163,7 @@ export function AgentsPageContent({ shade }: { shade?: CatalogShade }) {
               <div className="space-y-3">
                 <h4 className="text-sm font-medium">Install the skill</h4>
                 <SkillCommand
-                  command={`bunx t3-shades@latest skill install ${skill.name}`}
+                  command={`bunx t3-shades@latest skills install ${skill.name}`}
                   label="Copy install command"
                 />
               </div>
@@ -200,7 +200,7 @@ export function AgentsPageContent({ shade }: { shade?: CatalogShade }) {
                     , then:
                   </p>
                   <SkillCommand
-                    command={`bun packages/cli/dist/bin.js skill install ${skill.name}`}
+                    command={`bun packages/cli/dist/bin.js skills install ${skill.name}`}
                     label="Copy checkout command"
                   />
                 </div>

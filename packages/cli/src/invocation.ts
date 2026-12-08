@@ -66,17 +66,17 @@ const commands = {
     summary: "Print agent instructions for installing one Shade.",
     examples: ["prompt frost --local"]
   },
-  skill: {
+  skills: {
     operand: "[name]", options: [], group: "Creation and contribution",
     summary: "Read a bundled creation or contribution skill.",
-    notes: "Names: create-t3-shade (default), contribute-t3-shade. Use skill install to save instructions and companion files.",
-    examples: ["skill contribute-t3-shade"]
+    notes: "Names: create-t3-shade (default), contribute-t3-shade. skills [name] prints its instructions and companion files; omitting the name reads create-t3-shade. Use skills install [name] to save the selected files.",
+    examples: ["skills", "skills contribute-t3-shade"]
   },
-  "skill install": {
+  "skills install": {
     operand: "[name]", options: destination, group: "Creation and contribution",
     summary: "Save a bundled skill and its companion files.",
     notes: "Names: create-t3-shade (default), contribute-t3-shade. Preview first, review the selected skill and destination, then install separately with the same CLI version, skill name, working directory and --dir value. Stop on failure. Default parent: .agents/skills relative to the working directory. --dir selects the parent; the skill name is appended.",
-    examples: ["skill install contribute-t3-shade --dir .agents/skills --dry-run", "skill install contribute-t3-shade --dir .agents/skills"]
+    examples: ["skills install contribute-t3-shade --dir .agents/skills --dry-run", "skills install contribute-t3-shade --dir .agents/skills"]
   },
   validate: {
     operand: "[path]", options: ["strict"], group: "Creation and contribution",
@@ -130,6 +130,11 @@ function syntax(command: Command): string {
   return `t3-shades ${command}${definition.operand ? ` ${definition.operand}` : ""}`;
 }
 
+function optionDescription(name: Option, command: Command): string {
+  if (name === "dir" && command === "skills install") return "--dir <path>: skills parent directory (default: .agents/skills).";
+  return optionHelp[name];
+}
+
 export function renderHelp(command?: Command): string {
   if (command === undefined) {
     const lines = ["T3 Shades CLI — community theme manager for T3 Code", "", "Usage: t3-shades <command> [options]", ""];
@@ -138,17 +143,29 @@ export function renderHelp(command?: Command): string {
       for (const [name, description] of Object.entries(commands)) if (description.group === group) lines.push(`  ${syntax(name as Command)} — ${description.summary}`);
       lines.push("");
     }
-    lines.push(optionHelp.help, optionHelp.version, optionHelp.json, "Use t3-shades help <command> or t3-shades help skill install for scoped options, defaults and examples.");
+    lines.push(optionHelp.help, optionHelp.version, optionHelp.json, "Use t3-shades help <command> or t3-shades help skills install for scoped options, defaults and examples.");
     return lines.join("\n");
   }
   const definition: CommandDescription = commands[command];
   const flags = [...definition.options, "json", "help"] as Option[];
   const usage = flags.map((name) => `[--${name}${options[name].type === "string" ? " <value>" : ""}]`).join(" ");
   const lines = [`Usage: ${syntax(command)} ${usage}`, "", definition.summary, "", "Options:"];
-  for (const name of flags) lines.push(`  ${name === "dir" && command === "skill install" ? "--dir <path>: skill parent directory (default: .agents/skills)." : optionHelp[name]}`);
-  if (definition.options.includes("dir") && command !== "skill install") lines.push("", "Theme directory precedence: --dir, nonblank T3_THEMES_DIR, nonblank T3_USERDATA_DIR/themes, ~/.t3/userdata/themes. Nonblank paths keep their literal characters.");
+  for (const name of flags) lines.push(`  ${optionDescription(name, command)}`);
+  if (definition.options.includes("dir") && command !== "skills install") lines.push("", "Theme directory precedence: --dir, nonblank T3_THEMES_DIR, nonblank T3_USERDATA_DIR/themes, ~/.t3/userdata/themes. Nonblank paths keep their literal characters.");
   if (definition.options.includes("local")) lines.push("", "Remote defaults: T3_SHADES_REPO and T3_SHADES_BRANCH; T3_SHADES_REGISTRY_URL overrides only the index URL, never asset authority. Default discovery uses the repository's published Pages registry.");
   if (definition.notes) lines.push("", definition.notes);
+  const nested = Object.entries(commands).filter(([name]) => name.startsWith(`${command} `)) as [Command, CommandDescription][];
+  if (nested.length) {
+    lines.push("", "Operations:");
+    for (const [name, child] of nested) lines.push(`  ${syntax(name)} — ${child.summary}`);
+    for (const [name, child] of nested) {
+      const label = name.slice(command.length + 1);
+      const childFlags = [...child.options, "json", "help"] as Option[];
+      lines.push("", `${label[0].toUpperCase()}${label.slice(1)} options:`);
+      for (const option of childFlags) lines.push(`  ${optionDescription(option, name)}`);
+    }
+    lines.push("", `Run t3-shades help ${nested[0][0]} for scoped help and examples.`);
+  }
   lines.push("", "Examples:", ...definition.examples.map((example) => `  t3-shades ${example}`));
   return lines.join("\n");
 }
@@ -191,17 +208,18 @@ function acceptInvocation(argv: string[], env: NodeJS.ProcessEnv) {
   const [command, ...args] = positionals[0] === "help" ? positionals.slice(1) : positionals;
   if (values.version) {
     if (help || command !== undefined || [...seen].some((name) => name !== "version" && name !== "json")) throw new Error("--version is root-only and cannot be combined with help, commands or operational options.");
-    return { command: undefined, route: undefined, args, values, help: false };
+    return { route: undefined, args, values, help: false };
   }
   if (command === undefined) {
     if ([...seen].some((name) => name !== "help" && name !== "json") || (!help && values.json)) throw new Error("An operational option requires a command. Run t3-shades --help.");
-    return { command: undefined, route: undefined, args, values, help: true };
+    return { route: undefined, args, values, help: true };
   }
-  const route = command === "skill" && args[0] === "install" ? "skill install" : command;
+  const nestedRoute = `${command} ${args[0]}`;
+  const route = Object.hasOwn(commands, nestedRoute) ? nestedRoute : command;
   if (!Object.hasOwn(commands, route)) throw new Error(`Unknown command "${route}". Run t3-shades --help.`);
   const checkedRoute = route as Command;
   const definition = commands[checkedRoute];
-  const operands = checkedRoute === "skill install" ? args.slice(1) : args;
+  const operands = checkedRoute === command ? args : args.slice(1);
   for (const name of seen) {
     if (name !== "help" && name !== "json" && !(definition.options as readonly string[]).includes(name)) throw new Error(`--${name} is not supported by ${route}.`);
   }
@@ -226,7 +244,7 @@ function acceptInvocation(argv: string[], env: NodeJS.ProcessEnv) {
     }
     if (values["artwork-source"] !== undefined && /^[a-z][a-z\d+.-]*:/i.test(values["artwork-source"].trim()) && !isHttpUrl(values["artwork-source"])) throw new Error("--artwork-source links must be HTTP(S) URLs without credentials.");
   }
-  if (checkedRoute.startsWith("skill")) resolveSkillName(operands[0]);
+  if (checkedRoute.startsWith("skills")) resolveSkillName(operands[0]);
   else if (operands[0] !== undefined && checkedRoute !== "validate" && (!SHADE_ID_REGEX.test(operands[0]) || isReservedShadeId(operands[0]))) throw new Error(`Invalid or reserved shade id "${operands[0]}".`);
-  return { command, route: checkedRoute, args, values, help };
+  return { route: checkedRoute, args: operands, values, help };
 }

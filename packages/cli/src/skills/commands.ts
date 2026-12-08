@@ -1,6 +1,6 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { MAX_THEME_BYTES, readBoundedFile } from "@t3-shades/core";
+import { MAX_THEME_BYTES, readBoundedPackageResource } from "@t3-shades/core";
 import { prepareFileTransaction } from "../transaction.js";
 import { CommandError } from "../errors.js";
 
@@ -21,7 +21,7 @@ export function resolveSkillName(name = "create-t3-shade"): SkillName {
 async function readSkillFiles(skillName: SkillName): Promise<Map<string, Buffer>> {
   const sourceDir = fileURLToPath(new URL(`../../skills/${skillName}/`, import.meta.url));
   const entries = await Promise.all(bundledSkills[skillName].map(async (name): Promise<[string, Buffer]> =>
-    [name, await readBoundedFile(path.join(sourceDir, name), MAX_THEME_BYTES, sourceDir)]));
+    [name, await readBoundedPackageResource(path.join(sourceDir, name), MAX_THEME_BYTES, sourceDir)]));
   return new Map(entries);
 }
 

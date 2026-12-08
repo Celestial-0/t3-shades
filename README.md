@@ -72,13 +72,13 @@ The CLI includes the create-t3-shade agent skill. Give it a local image, attachm
 From a built source checkout, install the skill:
 
 ```sh
-bun packages/cli/dist/bin.js skill install --dir .agents/skills --dry-run
+bun packages/cli/dist/bin.js skills install --dir .agents/skills --dry-run
 ```
 
 Review the selected skill and destination, then run installation separately with the same parent directory:
 
 ```sh
-bun packages/cli/dist/bin.js skill install --dir .agents/skills
+bun packages/cli/dist/bin.js skills install --dir .agents/skills
 ```
 
 Reload your agent's skills, then give it an image:
@@ -96,7 +96,7 @@ The default skill location is `.agents/skills/create-t3-shade` in the current di
 
 The skill saves `<id>.json` beside a matching image in `./t3-shades/<id>/`, validates the palette/CSS and dry-runs installation. It installs when you ask. Select the theme separately in T3 Code and check how it renders there. Your agent needs image inspection to interpret the source.
 
-To read the full instructions without installing the skill, run `bun packages/cli/dist/bin.js skill`. To install generated personal files directly:
+To read the full instructions without installing the skill, run `bun packages/cli/dist/bin.js skills`. To install generated personal files directly:
 
 ```sh
 bun packages/cli/dist/bin.js install my-shade --from ./t3-shades/my-shade --dir ./test-themes --dry-run
@@ -119,13 +119,13 @@ These commands work in this checkout. Once a release containing the feature is p
 Use the [contribute-t3-shade skill](packages/cli/skills/contribute-t3-shade/SKILL.md) to prepare an existing theme for registry review. From a built source checkout:
 
 ```sh
-bun packages/cli/dist/bin.js skill install contribute-t3-shade --dir .agents/skills --dry-run
+bun packages/cli/dist/bin.js skills install contribute-t3-shade --dir .agents/skills --dry-run
 ```
 
 Review the preview, then install separately with the same selected skill and destination:
 
 ```sh
-bun packages/cli/dist/bin.js skill install contribute-t3-shade --dir .agents/skills
+bun packages/cli/dist/bin.js skills install contribute-t3-shade --dir .agents/skills
 ```
 
 Reload your agent's skills, then give it the theme's name, ID or source path:
@@ -139,7 +139,7 @@ The skill finds the files, asks for missing author, license and artwork details,
 <details>
 <summary>Contribution skill options</summary>
 
-Use `/contribute-t3-shade` in agents with slash commands. To read the full instructions, run `bun packages/cli/dist/bin.js skill contribute-t3-shade`. The options `--dir <skills-parent>`, `--dry-run`, `--json` and explicit `--force` work as they do for the creation skill.
+Use `/contribute-t3-shade` in agents with slash commands. To read the full instructions, run `bun packages/cli/dist/bin.js skills contribute-t3-shade`. The `skills install` options `--dir <skills-parent>`, `--dry-run`, `--json` and explicit `--force` work as they do for the creation skill.
 
 The contribution page's Agent Contribution button copies an instruction that checks for the skill, installs it if needed and invokes it. The skill and contribution guide contain the full workflow. Once a release containing the skill is published, its install command can use `bunx t3-shades@latest`; local preparation does not confirm release availability.
 
@@ -292,9 +292,9 @@ bun run publish:cli
 
 `verify:cli-commands` runs the existing executable contract against `packages/cli/dist/bin.js` after a build. It is part of `check` and read-only CI; missing or broken built output fails without falling back to source. Core must already be built for source CLI tests, and tests do not compile or install dependencies themselves.
 
-`verify:cli-release` checks the original archives against the manifest's byte lengths, SHA-256 and SHA-512 integrity and inspects package structure without network requests. Its default mode does not execute the packed bin. Add `--smoke` to relocate those exact archives outside the checkout and run the packaged CLI with matching extracted Core. The smoke exercises version/help, both skills and companion files, fixture registry generation, palette defaults, real Sharp image decoding, a local install preview with an absent destination and a JSON failure. `--dir <directory>` selects the prepared candidate for both verification and smoke.
+`verify:cli-release` checks the original archives against the manifest's byte lengths, SHA-256 and SHA-512 integrity and inspects package structure without network requests. Its default mode does not execute the packed bin. Add `--smoke` to relocate those exact archives outside the checkout and run the packaged CLI with matching extracted Core. The smoke creates real hardlinks for all four bundled skill resources, checks parent/scoped help and singular-command rejection, and reads, previews, installs and reinstalls both skills. It compares every installed companion with the candidate bytes, preserves local edits on conflict and checks forced updates preserve neighboring files. It also retains fixture registry generation, palette defaults, real Sharp image decoding, a Shade install preview with an absent destination and a JSON failure. `--dir <directory>` selects the prepared candidate for both verification and smoke.
 
-Smoke reports its tested runtime/platform and the versions/paths of declared third-party dependencies reused from the installed development graph. It does not perform fresh dependency resolution, execute a generated package-manager bin shim or establish public npm availability. Canonical-main read-only release validation runs it before uploading the original archives; PR validation runs the built command checks without preparing release archives.
+Smoke reports its tested runtime/platform, hardlink layout and the versions/paths of declared third-party dependencies reused from the installed development graph. The archive-backed hardlink fixture runs the candidate's declared bin; it does not perform a Bun global/bunx installation, fresh dependency resolution, generated package-manager shim execution or public npm verification. Canonical-main read-only release validation runs it before uploading the original archives. PR validation also prepares and smokes exact candidate archives on Ubuntu and Windows in separate read-only jobs, alongside the built command checks.
 
 By default, `publish:cli` performs a read-only npm preflight: it reports which packages would publish without writing anything. The workflow uses `publish:cli --publish` after validation. Preserve the reviewed archives and confirm npm access and the intended bundle source before publication. An authorized maintainer can also publish those original archives manually, Core first, then CLI. Replace the quoted placeholders below with the archive filenames recorded in `dist/releases/release.json`:
 
