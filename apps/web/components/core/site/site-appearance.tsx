@@ -11,6 +11,7 @@ export function SiteAppearance() {
     <Button
       variant="outline"
       size="icon-sm"
+      className="min-h-11 min-w-11 sm:min-h-8 sm:min-w-8"
       onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
       aria-label="Toggle site appearance (independent of Shade previews)"
       title="Toggle light and dark theme"

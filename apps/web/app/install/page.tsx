@@ -1,6 +1,5 @@
 import type { Metadata } from "next"
 import { InstallGuide } from "@/components/core/install/install-guide"
-import { SiteShell } from "@/components/core/site/site-shell"
 
 export const metadata: Metadata = {
   title: "Install & troubleshooting",
@@ -9,9 +8,5 @@ export const metadata: Metadata = {
 }
 
 export default function InstallPage() {
-  return (
-    <SiteShell currentPage="install">
-      <InstallGuide />
-    </SiteShell>
-  )
+  return <InstallGuide />
 }

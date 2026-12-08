@@ -48,3 +48,27 @@ test("about credits include every catalog Shade and its declared licenses", asyn
     }
   }
 })
+
+test("documentation exports expose one matching H1, H2 sections, and TOC links", async () => {
+  for (const route of ["about", "install", "contribute"]) {
+    const html = await readFile(
+      new URL(`../../out/${route}/index.html`, import.meta.url),
+      "utf8"
+    )
+    const toc = html.match(
+      /<nav\b[^>]*aria-label="On this page"[^>]*>([\s\S]*?)<\/nav>/
+    )?.[1]
+    const sectionIds = [...html.matchAll(/<h2\b[^>]*\bid="([^"]+)"/g)].map(
+      ([, id]) => id!
+    )
+    const tocIds = [...(toc ?? "").matchAll(/<a\b[^>]*href="#([^"]+)"/g)].map(
+      ([, id]) => id!
+    )
+
+    expect(html.match(/<h1\b/g)).toHaveLength(1)
+    expect(toc).toBeTruthy()
+    expect(sectionIds.length).toBeGreaterThan(0)
+    expect(new Set(sectionIds).size).toBe(sectionIds.length)
+    expect(tocIds).toEqual(sectionIds)
+  }
+})

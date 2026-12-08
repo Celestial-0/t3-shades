@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { verifyPublishedPackages } from "./verify-cli-release";
-import type { CliRelease } from "./release-packages";
+import { verifyPackageArchive, type CliRelease } from "./release-packages";
 
 const integrity = `sha512-${"A".repeat(86)}==`;
 const release: CliRelease = {
@@ -51,4 +51,29 @@ test("public readiness checks registry dependency metadata used by package insta
   await expect(verifyPublishedPackages(release, expectedMetadata, async () => Response.json(metadata("@t3-shades/core", {
     dependencies: {},
   })))).rejects.toThrow("does not match the prepared archive");
+});
+
+test("CLI archives require the complete contribution skill, including its PR template", async () => {
+  const files: Record<string, string> = {
+    "package/package.json": JSON.stringify({
+      name: "t3-shades", version: "0.0.4", publishConfig: { access: "public" },
+      main: "./dist/index.js", types: "./dist/index.d.ts",
+      exports: { ".": { import: "./dist/index.js", types: "./dist/index.d.ts" } },
+      dependencies: { "@t3-shades/core": "0.0.4" }, bin: { "t3-shades": "./dist/bin.js" },
+    }),
+    "package/README.md": "Fixture", "package/LICENSE": "MIT",
+    "package/dist/index.js": "export {};", "package/dist/index.d.ts": "export {};",
+    "package/dist/bin.js": "#!/usr/bin/env bun\n",
+    "package/skills/create-t3-shade/SKILL.md": "Creation instructions",
+    "package/skills/create-t3-shade/theme-reference.md": "Theme reference",
+    "package/skills/contribute-t3-shade/SKILL.md": "Contribution instructions",
+    "package/skills/contribute-t3-shade/pr-template.md": "PR template",
+  };
+  await verifyPackageArchive(await new Bun.Archive(files).bytes(), "t3-shades", "0.0.4");
+  for (const missing of ["SKILL.md", "pr-template.md"]) {
+    const incomplete = { ...files };
+    delete incomplete[`package/skills/contribute-t3-shade/${missing}`];
+    await expect(verifyPackageArchive(await new Bun.Archive(incomplete).bytes(), "t3-shades", "0.0.4"))
+      .rejects.toThrow(`missing skills/contribute-t3-shade/${missing}`);
+  }
 });

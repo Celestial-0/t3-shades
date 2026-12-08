@@ -1,5 +1,8 @@
+/** Trusted fetch-compatible adapter; honor RequestInit, including abort and redirect policy. */
+export type DownloadFetcher = (url: string, init?: RequestInit) => Promise<Response>;
+
 export async function fetchBytes(url: string, maxBytes: number, timeoutMs = 15_000,
-  fetcher: (url: string, init?: RequestInit) => Promise<Response> = fetch): Promise<Buffer> {
+  fetcher: DownloadFetcher = fetch): Promise<Buffer> {
   const parsed = new URL(url);
   if (!["http:", "https:"].includes(parsed.protocol) || parsed.username || parsed.password) throw new Error("Downloads require an HTTP(S) URL without credentials.");
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 15_000) throw new Error("Download timeout must be 1..15000 ms.");
@@ -7,7 +10,7 @@ export async function fetchBytes(url: string, maxBytes: number, timeoutMs = 15_0
   const timeout = setTimeout(() => controller.abort(new Error("Download timed out.")), timeoutMs);
   let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
   try {
-    const res = await fetcher(url, { headers: { "User-Agent": "t3-shades-cli/0.0.3" }, signal: controller.signal, redirect: "error" });
+    const res = await fetcher(url, { headers: { "User-Agent": "t3-shades-cli/0.0.4" }, signal: controller.signal, redirect: "error" });
     if (!res.ok) throw new Error(`Failed to download ${url} (HTTP ${res.status}).`);
     const length = res.headers.get("content-length");
     if (length !== null && (!/^\d+$/.test(length) || Number(length) > maxBytes)) throw new Error(`Download exceeds ${maxBytes} byte limit.`);

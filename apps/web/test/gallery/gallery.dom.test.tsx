@@ -18,6 +18,8 @@ const { ThemeProvider } =
   await import("../../components/core/site/theme-provider")
 const { SiteAppearance } =
   await import("../../components/core/site/site-appearance")
+const { HomepageScroll } =
+  await import("../../components/core/site/homepage-scroll")
 
 const palette = shade.swatches.base
 const previewColors = shade.previewColors.base
@@ -39,6 +41,36 @@ afterEach(() => {
   window.history.replaceState(null, "", "/")
 })
 
+test("homepage scrolling follows live reduced motion changes and cleans up", async () => {
+  const originalMatchMedia = window.matchMedia
+  const query = "(prefers-reduced-motion: reduce)"
+  const media = originalMatchMedia.call(window, query)
+  let reduced = false
+  Object.defineProperty(media, "matches", { get: () => reduced })
+  window.matchMedia = (value) =>
+    value === query ? media : originalMatchMedia.call(window, value)
+
+  try {
+    const view = render(<HomepageScroll />)
+    expect(document.documentElement.classList.contains("lenis")).toBe(true)
+    await act(async () => {
+      reduced = true
+      media.dispatchEvent(new Event("change"))
+    })
+    expect(document.documentElement.classList.contains("lenis")).toBe(false)
+    await act(async () => {
+      reduced = false
+      media.dispatchEvent(new Event("change"))
+    })
+    expect(document.documentElement.classList.contains("lenis")).toBe(true)
+    view.unmount()
+    expect(document.documentElement.classList.contains("lenis")).toBe(false)
+  } finally {
+    cleanup()
+    window.matchMedia = originalMatchMedia
+  }
+})
+
 test("gallery controls restore URL state and recover from an empty result", async () => {
   window.history.replaceState(null, "", "/?q=missing")
   render(
@@ -51,9 +83,23 @@ test("gallery controls restore URL state and recover from an empty result", asyn
     (screen.getByLabelText("Find a Shade") as HTMLInputElement).value
   ).toBe("missing")
   expect(screen.getByText("No Shades match your search")).toBeTruthy()
+  const resultStatus = within(document.getElementById("results")!).getByRole(
+    "status"
+  )
+  expect(resultStatus.getAttribute("aria-atomic")).toBe("true")
+  expect(
+    within(resultStatus).getByText("0 of 1 Shade match", {
+      selector: ".sr-only",
+    })
+  ).toBeTruthy()
   fireEvent.click(screen.getByRole("button", { name: "Show all Shades" }))
   expect(window.location.search).toBe("")
   expect(screen.getByRole("heading", { name: "Example Shade" })).toBeTruthy()
+  expect(
+    within(resultStatus).getByText("1 of 1 Shade available", {
+      selector: ".sr-only",
+    })
+  ).toBeTruthy()
   fireEvent.change(screen.getByLabelText("Find a Shade"), {
     target: { value: "missing" },
   })
@@ -104,6 +150,35 @@ test("preview variant switches independently from site appearance and labels its
   expect(
     document.querySelector("iframe, [srcdoc], style[data-contributor]")
   ).toBeNull()
+  const workspace = screen
+    .getByRole("img")
+    .querySelector('[aria-hidden="true"].pointer-events-none')
+  expect(
+    (workspace as HTMLElement | null)?.style.getPropertyValue(
+      "text-size-adjust"
+    )
+  ).toBe("none")
+})
+
+test("gallery cards omit the outer border but keep preview and focus boundaries", () => {
+  render(
+    <Gallery
+      shades={[shade]}
+      installInstructions={installInstructions([shade])}
+    />
+  )
+  const card = screen.getByRole("article", { name: shade.name })
+  expect(card.classList.contains("border-0")).toBe(true)
+  const previewLink = within(card).getByRole("link", {
+    name: `View ${shade.name}`,
+  })
+  expect(previewLink.className).toContain("focus-visible:ring-2")
+  expect(screen.getByRole("img").className).toContain("border")
+  const copyButton = within(card).getByRole("button", {
+    name: "Copy Bun install",
+  })
+  expect(copyButton.className).toContain("border")
+  expect(copyButton.parentElement?.className).not.toContain("border-t")
 })
 
 test("gallery cards copy the detail-page Bun command and agent request for the matching Shade", async () => {
@@ -120,14 +195,24 @@ test("gallery cards copy the detail-page Bun command and agent request for the m
     navigator,
     "clipboard"
   )
+  const originalExecCommand = Object.getOwnPropertyDescriptor(
+    document,
+    "execCommand"
+  )
+  let denied = false
   let copied = ""
   Object.defineProperty(navigator, "clipboard", {
     configurable: true,
     value: {
       writeText: async (value: string) => {
+        if (denied) throw new Error("Clipboard access denied")
         copied = value
       },
     },
+  })
+  Object.defineProperty(document, "execCommand", {
+    configurable: true,
+    value: () => false,
   })
 
   try {
@@ -152,10 +237,39 @@ test("gallery cards copy the detail-page Bun command and agent request for the m
       })
       expect(copied).toBe(detailAgentInstructions(item.id))
     }
+    const firstCard = within(screen.getByRole("article", { name: shade.name }))
+    const retry = firstCard.getByRole("button", { name: "Copy Bun install" })
+    denied = true
+    await act(async () => {
+      fireEvent.click(retry)
+    })
+    expect(within(retry).getByRole("status").textContent).toContain(
+      "Open this Shade for selectable install instructions"
+    )
+    expect(
+      firstCard
+        .getAllByRole("status")
+        .every((status) => status.closest("button"))
+    ).toBe(true)
+    expect(retry.getAttribute("data-copy-status")).toBe("error")
+    denied = false
+    await act(async () => {
+      fireEvent.click(retry)
+    })
+    expect(retry.getAttribute("data-copy-status")).toBe("copied")
+    expect(
+      firstCard.queryByText(
+        /Open this Shade for selectable install instructions/
+      )
+    ).toBeNull()
+    expect(copied).toBe(buildInstallCommand(shade.id))
   } finally {
     if (originalClipboard)
       Object.defineProperty(navigator, "clipboard", originalClipboard)
     else Reflect.deleteProperty(navigator, "clipboard")
+    if (originalExecCommand)
+      Object.defineProperty(document, "execCommand", originalExecCommand)
+    else Reflect.deleteProperty(document, "execCommand")
   }
 })
 

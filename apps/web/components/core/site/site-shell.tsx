@@ -1,22 +1,14 @@
 import Image from "next/image"
-import Link from "next/link"
 import brandIcon from "@/app/icon.svg"
 import { SiteAppearance } from "./site-appearance"
 import { GitHubStarButton } from "./github-star-button"
+import { SiteNavLink } from "./site-nav-link"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 
-export function SiteShell({
-  children,
-  showBrowse = true,
-  currentPage,
-}: {
-  children: React.ReactNode
-  showBrowse?: boolean
-  currentPage?: "browse" | "install" | "contribute" | "about"
-}) {
+export function SiteShell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="mx-auto flex min-h-svh w-full max-w-7xl flex-col px-4 sm:px-8">
+    <div className="mx-auto flex min-h-svh w-full max-w-7xl flex-col px-4 [--ring:var(--foreground)] sm:px-8">
       <a
         href="#main-content"
         className="sr-only z-50 rounded-md bg-background p-3 text-sm focus:not-sr-only focus:absolute focus:top-2 focus:left-4 focus-visible:ring-2 focus-visible:ring-ring"
@@ -24,10 +16,10 @@ export function SiteShell({
         Skip to content
       </a>
       <header className="flex min-h-20 flex-wrap items-center justify-between gap-x-4 gap-y-3 border-b py-4 md:grid md:grid-cols-[minmax(0,1fr)_auto_auto]">
-        <Link
+        <SiteNavLink
           href="/"
-          aria-current={currentPage === "browse" ? "page" : undefined}
-          className="inline-flex w-fit shrink-0 items-center gap-2.5 rounded-sm text-lg font-semibold tracking-tight whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-background"
+          prefetch={false}
+          className="inline-flex min-h-11 w-fit shrink-0 items-center gap-2.5 rounded-sm text-lg font-semibold tracking-tight whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-background"
         >
           <Image
             src={brandIcon}
@@ -37,35 +29,28 @@ export function SiteShell({
             className="size-9 shrink-0"
           />
           <span className="font-logo">T3 Shades</span>
-        </Link>
+        </SiteNavLink>
         <nav
           aria-label="Main navigation"
           className="order-last -mx-2.5 flex w-full min-w-0 flex-wrap items-center gap-1 md:order-none md:col-start-2 md:row-start-1 md:mx-0 md:w-auto"
         >
           {[
-            { id: "browse", href: "/", label: "Browse" },
             { id: "install", href: "/install/", label: "Install" },
+            { id: "agents", href: "/agents/", label: "Agents" },
             { id: "contribute", href: "/contribute/", label: "Contribute" },
             { id: "about", href: "/about/", label: "About" },
-          ]
-            .filter((link) => showBrowse || link.id !== "browse")
-            .map((link) => (
-              <Button
-                key={link.id}
-                nativeButton={false}
-                role="link"
-                variant="ghost"
-                className="aria-[current=page]:bg-muted aria-[current=page]:text-foreground"
-                render={
-                  <Link
-                    href={link.href}
-                    aria-current={currentPage === link.id ? "page" : undefined}
-                  />
-                }
-              >
-                {link.label}
-              </Button>
-            ))}
+          ].map((link) => (
+            <Button
+              key={link.id}
+              nativeButton={false}
+              role="link"
+              variant="ghost"
+              className="min-h-11 aria-[current=page]:bg-muted aria-[current=page]:text-foreground sm:min-h-9"
+              render={<SiteNavLink href={link.href} prefetch={false} />}
+            >
+              {link.label}
+            </Button>
+          ))}
         </nav>
         <div className="ml-auto flex items-center gap-2 md:col-start-3 md:row-start-1">
           <Separator

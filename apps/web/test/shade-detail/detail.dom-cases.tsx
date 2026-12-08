@@ -52,9 +52,7 @@ test("detail preserves artwork rights and declared compatibility without executi
       .getByRole("link", { name: `@${shade.author.github}` })
       .getAttribute("href")
   ).toBe(`https://github.com/${shade.author.github}`)
-  expect(
-    view.getByRole("heading", { name: "Theme code rights" })
-  ).toBeTruthy()
+  expect(view.getByRole("heading", { name: "Theme code rights" })).toBeTruthy()
   expect(view.getByRole("heading", { name: "Artwork rights" })).toBeTruthy()
   expect(view.getByText(shade.artwork.license, { exact: true })).toBeTruthy()
   expect(view.getByText(shade.artwork.source, { exact: true })).toBeTruthy()
@@ -96,14 +94,21 @@ test("denied or unavailable clipboard keeps instructions selectable and allows a
     await act(async () => {
       fireEvent.click(button)
     })
-    expect(section.getAllByRole("status")[0].textContent).toContain(
-      "Clipboard blocked or unavailable"
+    expect(within(button).getByRole("status").textContent).toContain(
+      "Copy failed. Retry"
     )
     expect(text.textContent).toBe(original)
-    fireEvent.click(
-      section.getByRole("button", { name: "Select Bun CLI instructions text" })
-    )
+    const selectButton = section.getByRole("button", {
+      name: "Select Bun CLI instructions text",
+    })
+    fireEvent.click(selectButton)
     expect(window.getSelection()?.toString()).toBe(original!)
+    expect(within(selectButton).getByRole("status").textContent).toBe(
+      "Selected. Copy manually"
+    )
+    expect(
+      section.getAllByRole("status").every((status) => status.closest("button"))
+    ).toBe(true)
     let copied = ""
     Object.defineProperty(navigator, "clipboard", {
       configurable: true,
@@ -117,7 +122,8 @@ test("denied or unavailable clipboard keeps instructions selectable and allows a
       fireEvent.click(button)
     })
     expect(copied).toBe(original!)
-    expect(section.getAllByRole("status")[0].textContent).toContain("Copied")
+    expect(within(button).getByRole("status").textContent).toBe("Copied")
+    expect(within(selectButton).getByRole("status").textContent).toBe("")
     cleanup()
   }
 })
@@ -171,9 +177,16 @@ test("agent requests use the verified CLI and exclude contributor instructions",
     view.getByRole("group", { name: "Install this Shade" })
   )
   await act(async () => {
-    fireEvent.click(headerActions.getByRole("button", { name: "Copy for agent" }))
+    fireEvent.click(
+      headerActions.getByRole("button", { name: "Copy for agent" })
+    )
   })
   expect(copied).toBe(prompt)
+  expect(
+    headerActions
+      .getAllByRole("status")
+      .every((status) => status.closest("button"))
+  ).toBe(true)
 })
 
 test("a palette-only Shade has accurate missing-metadata fallbacks and no invented artwork download", () => {

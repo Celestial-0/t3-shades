@@ -9,6 +9,7 @@ import {
 } from "./registry/commands.js";
 import { installShade, uninstallShade } from "./installation/commands.js";
 import { packShade, validateTarget } from "./bundle/commands.js";
+import { installSkill, printSkill, resolveSkillName } from "./skills/commands.js";
 
 function printHelp(): void {
   console.log(`T3 Shades CLI — community theme manager for T3 Code
@@ -17,15 +18,20 @@ Usage:
   t3-shades list [--tag <tag>] [--appearance dark|light] [--query <text>] [--local] [--json]
   t3-shades info <id> [--local] [--json]
   t3-shades install <id> [--dir <themesDir>] [--force] [--dry-run] [--local]
+  t3-shades install <id> --from <sourceDir> [--dir <themesDir>] [--force] [--dry-run] [--json]
   t3-shades uninstall <id> [--dir <themesDir>] [--dry-run]
   t3-shades prompt <id> [--local]
+  t3-shades skill [create-t3-shade|contribute-t3-shade] [--json]
+  t3-shades skill install [create-t3-shade|contribute-t3-shade] [--dir <skillsParent>] [--force] [--dry-run] [--json]
   t3-shades validate [path] [--strict] [--json]
   t3-shades pack <id> [--dir <themesDir>] [--out <dir>] --author <github> [--name <name>] [--tagline <text>] [--license <text>] [--artwork-license <rights>] [--artwork-source <source>] [--force]
   t3-shades build [--repo <owner/repo>]
 
 Options:
   --local               Read from the local t3-shades repository instead of GitHub
-  --dir <path>          Override T3 Code themes directory (default: ~/.t3/userdata/themes)
+  --dir <path>          Override T3 Code themes directory (or skills parent for skill install)
+  --from <path>         Install personal <id>.json and optional <id>.<image> files without a registry
+  skill install         Install the named skill (default: create-t3-shade in .agents/skills)
   --repo <owner/repo>   Override GitHub repository (default: Celestial-0/t3-shades)
   --branch <revision>   Override the registry's published asset revision; must match the index
   T3_SHADES_REPO / T3_SHADES_BRANCH supply source defaults.
@@ -55,6 +61,7 @@ async function main(): Promise<void> {
       "no-verify": { type: "boolean", default: false },
       strict: { type: "boolean", default: false },
       dir: { type: "string" },
+      from: { type: "string" },
       out: { type: "string" },
       repo: { type: "string" },
       branch: { type: "string" },
@@ -76,6 +83,8 @@ async function main(): Promise<void> {
     printHelp();
     return;
   }
+
+  if (values.from !== undefined && command !== "install") throw new Error("--from is only supported by install.");
 
   const sourceOpts = {
     local: values.local,
@@ -152,7 +161,8 @@ async function main(): Promise<void> {
         dir: values.dir,
         force: values.force,
         dryRun: values["dry-run"],
-        verify: !values["no-verify"]
+        verify: !values["no-verify"],
+        from: values.from
       });
 
       if (values.json) {
@@ -160,6 +170,7 @@ async function main(): Promise<void> {
         return;
       }
 
+      for (const warning of result.warnings ?? []) console.log(`  [WARN:${warning.code}] ${warning.message}`);
       if (result.status === "dry-run") {
         console.log(`[dry-run] Verified ${result.name} (${result.id}) -> ${result.themesDir}`);
       } else {
@@ -196,6 +207,22 @@ async function main(): Promise<void> {
       if (!arg) throw new Error("Usage: t3-shades prompt <id>");
       const prompt = await promptShade(arg, sourceOpts);
       console.log(prompt);
+      return;
+    }
+
+    case "skill": {
+      const installing = arg === "install";
+      if (positionals.length > (installing ? 3 : 2)) throw new Error("Usage: t3-shades skill [install] [create-t3-shade|contribute-t3-shade] [--dir <skillsParent>]");
+      const name = resolveSkillName(installing ? positionals[2] : arg);
+      if (values.local || values.repo !== undefined || values.branch !== undefined || values["no-verify"]) throw new Error("skill uses bundled instructions, not registry source options.");
+      if (installing) {
+        const result = await installSkill(name, { dir: values.dir, force: values.force, dryRun: values["dry-run"] });
+        console.log(values.json ? JSON.stringify(result, null, 2) : `${result.status.toUpperCase()}: ${result.name} -> ${result.directory}`);
+      } else {
+        if (values.dir !== undefined || values.force || values["dry-run"]) throw new Error("Use skill install with --dir, --force or --dry-run.");
+        const content = await printSkill(name);
+        console.log(values.json ? JSON.stringify({ name, content }, null, 2) : content);
+      }
       return;
     }
 

@@ -63,7 +63,7 @@ export function GitHubStarButton() {
       role="link"
       variant="outline"
       size="sm"
-      className="gap-2 bg-muted px-2.5 text-foreground shadow-none transition-colors active:not-aria-[haspopup]:translate-y-0 dark:bg-input/50"
+      className="min-h-11 gap-2 bg-muted px-2.5 text-foreground shadow-none transition-colors active:not-aria-[haspopup]:translate-y-0 sm:min-h-8 dark:bg-input/50"
       onClick={() => {
         refreshOnReturn.current = true
       }}

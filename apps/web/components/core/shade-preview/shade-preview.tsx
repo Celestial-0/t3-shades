@@ -13,11 +13,13 @@ export function ShadePreview({
   appearance = shade.appearance,
   className,
   captionClassName,
+  artworkLoading = "lazy",
 }: {
   shade: CatalogShade
   appearance?: ThemeAppearance
   className?: string
   captionClassName?: string
+  artworkLoading?: "eager" | "lazy"
 }) {
   const swatches =
     appearance === shade.appearance
@@ -101,6 +103,7 @@ export function ShadePreview({
               <Image
                 src={assetPath(shade.assets.preview.path)}
                 alt=""
+                loading={artworkLoading}
                 fill
                 sizes="(min-width: 1536px) 1000px, (min-width: 1024px) 75vw, 100vw"
                 className="-z-20 object-cover"

@@ -17,6 +17,26 @@ bun packages/cli/dist/bin.js --help
 
 These commands build and run the CLI from your checkout. Publishing the CLI package and configuring the default remote registry require separate release steps. Do not assume `bunx t3-shades` is published or points at this project. Work locally until the maintainers confirm where to submit a PR.
 
+## Prepare a contribution with your agent
+
+Click Agent Contribution to copy a short skill bootstrap instruction. It checks whether `contribute-t3-shade` is available, installs it when needed, reloads the available skills and invokes it for your theme's name, ID or source path. The instructions below are also available if you prefer to install and invoke the skill yourself.
+
+After building the source checkout, install the contribution skill:
+
+```bash
+bun packages/cli/dist/bin.js skill install contribute-t3-shade
+```
+
+Reload your agent's skills, then provide the name, ID or source path of an existing theme:
+
+```text
+$contribute-t3-shade "Northern Lights"
+```
+
+Use `/contribute-t3-shade` if your agent uses slash commands. The skill finds the actual theme files, asks for missing author/license/artwork information, preserves existing source files and update metadata, prepares one Shade bundle and runs the checks below. It writes a local PR draft at `.scratch/contribute-<id>/pr.md` with evidence and any blockers. GitHub submission requires an explicit choice after the draft is ready; maintainer approval still governs merging and publication. A name alone does not establish artwork rights or generate a replacement theme.
+
+The default install location is `.agents/skills/contribute-t3-shade`. Supply `--dir .claude/skills` or another skills parent for your agent, or inspect the instructions with `bun packages/cli/dist/bin.js skill contribute-t3-shade`. Use the source-checkout command until a release containing the skill is published; package availability is not established by local verification.
+
 ## Export and pack an existing theme
 
 T3 Code themes normally live in `~/.t3/userdata/themes` (`.t3/userdata/themes` under your user profile on Windows). Back up your work, then copy the theme into a separate `theme-export` folder in the checkout as `my-shade.json`. If it has a sidecar, name it `my-shade.jpg`, `my-shade.jpeg`, `my-shade.png` or `my-shade.webp`, and keep exactly one. Replace `my-shade` and `your-github-login` throughout these examples with your portable ID and real GitHub login.
@@ -215,7 +235,9 @@ Changing the approver requires matching policy and environment changes, followed
 
 ### First publication and recovery
 
-Celestial-0 can open Actions, select Publish Static Marketplace, choose Run workflow and select main for initial publication or recovery. The optional source SHA must equal current main. Both the original and rerun actors must be Celestial-0 with live maintain/admin access. This path does not reuse a controller approval or publish npm packages. Ordinary pushes run validation without publishing.
+After a successful Validate Shades & Packages run for a push to main, Publish Static Marketplace automatically builds and deploys that exact revision. Both publication gates verify the validation run's repository, workflow, event, branch, source and attempt through GitHub, and require the source to remain current main. Failed runs and PR validation cannot authorize this path. Maintenance PRs still need normal review and merging before their main revision can deploy.
+
+Celestial-0 can open Actions, select Publish Static Marketplace, choose Run workflow and select main for initial publication or recovery. The optional source SHA must equal current main. Both the original and rerun actors must be Celestial-0 with live maintain/admin access. This recovery path does not reuse a controller approval or publish npm packages.
 
 A failed build or freshness check leaves the previous deployment in place. If main advances, start a fresh run at current main. The REST merge request guards the PR head atomically, so strict branch freshness protection is still required for the base. The final freshness check and Pages activation are separate operations; serialize releases and verify the deployed revision.
 

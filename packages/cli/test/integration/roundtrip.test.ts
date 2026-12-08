@@ -59,11 +59,13 @@ test("packShade -> buildRegistry -> installShade -> uninstallShade roundtrip", a
     await buildRegistryCommand({ repoRoot: repoDir, repository: "Celestial-0/t3-shades" });
 
     // 3. A successful dry run leaves the destination absent.
+    const fetcher = async () => { throw new Error("Local Registry installation must stay offline."); };
     const dryRun = await installShade("midnight-frost", {
       local: true,
       repoRoot: repoDir,
       dir: targetThemesDir,
-      dryRun: true
+      dryRun: true,
+      fetcher
     });
     assert.equal(dryRun.status, "dry-run");
     assert.equal(existsSync(targetThemesDir), false);
@@ -72,7 +74,8 @@ test("packShade -> buildRegistry -> installShade -> uninstallShade roundtrip", a
     const installed = await installShade("midnight-frost", {
       local: true,
       repoRoot: repoDir,
-      dir: targetThemesDir
+      dir: targetThemesDir,
+      fetcher
     });
     assert.equal(installed.status, "installed");
     assert.ok(existsSync(path.join(targetThemesDir, "midnight-frost.json")));

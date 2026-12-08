@@ -2,7 +2,6 @@ import { readFile } from "node:fs/promises"
 import path from "node:path"
 import type { Metadata } from "next"
 import { ContributionGuide } from "@/components/core/contribution/contribution-guide"
-import { SiteShell } from "@/components/core/site/site-shell"
 import { parseContributionGuide } from "@/lib/core/contribution/contribution-guide"
 
 export const metadata: Metadata = {
@@ -17,9 +16,5 @@ export default async function ContributePage() {
     "utf8"
   )
   const guide = parseContributionGuide(markdown)
-  return (
-    <SiteShell currentPage="contribute">
-      <ContributionGuide guide={guide} />
-    </SiteShell>
-  )
+  return <ContributionGuide guide={guide} />
 }

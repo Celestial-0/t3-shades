@@ -33,6 +33,10 @@ export async function verifyPackageArchive(bytes: Uint8Array, name: string, vers
   const files = await new Bun.Archive(bytes).files();
   const required = ["package.json", "README.md", "LICENSE", "dist/index.js", "dist/index.d.ts"];
   required.push(name === "t3-shades" ? "dist/bin.js" : "dist/registry/palette-defaults.json");
+  if (name === "t3-shades") required.push(
+    "skills/create-t3-shade/SKILL.md", "skills/create-t3-shade/theme-reference.md",
+    "skills/contribute-t3-shade/SKILL.md", "skills/contribute-t3-shade/pr-template.md",
+  );
   for (const file of required) {
     if (!files.has(`package/${file}`)) throw new Error(`${name}: missing ${file} in release archive`);
   }

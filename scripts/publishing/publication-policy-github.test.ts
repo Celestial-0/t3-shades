@@ -77,6 +77,54 @@ test("a source revision superseded on main cannot publish", async () => {
   }) }))).rejects.toThrow(/main advanced/);
 });
 
+const validationPath = "/repos/owner/shades/actions/runs/80";
+
+function validatedRun() {
+  return {
+    id: 80, run_attempt: 1, event: "push", path: ".github/workflows/validate-pr.yml",
+    status: "completed", conclusion: "success", head_branch: "main", head_sha: sha,
+    repository: { full_name: "owner/shades" }, head_repository: { full_name: "owner/shades" },
+  };
+}
+
+function validatedPush(overrides: Partial<PublicationRequest> = {}): PublicationRequest {
+  return request({ eventName: "workflow_run", validationRunId: 80, validationRunAttempt: 1,
+    fetch: api({ [validationPath]: validatedRun(), [headPath]: { object: { type: "commit", sha } } }),
+    ...overrides });
+}
+
+test("a successful main push validation authorizes automatic publication of that exact revision", async () => {
+  await expect(verifyPublication(validatedPush())).resolves.toEqual({ sha });
+});
+
+test.each([
+  { conclusion: "failure" }, { status: "in_progress" }, { event: "pull_request" },
+  { head_branch: "feature" }, { head_sha: "b".repeat(40) },
+  { path: ".github/workflows/other.yml" }, { id: 81 }, { run_attempt: 2 },
+  { repository: { full_name: "other/shades" } }, { head_repository: { full_name: "fork/shades" } },
+])("automatic push publication refuses invalid validation evidence: %j", async (override) => {
+  await expect(verifyPublication(validatedPush({ fetch: api({
+    [validationPath]: { ...validatedRun(), ...override },
+  }) }))).rejects.toThrow(/validation/);
+});
+
+test.each([
+  { validationRunId: 0 }, { validationRunAttempt: 0 }, { validationRunAttempt: undefined },
+  { approvalRunId: 50 }, { workflowRef: "owner/shades/.github/workflows/other.yml@refs/heads/main" },
+])("automatic push publication refuses an invalid caller: %j", async (override) => {
+  await expect(verifyPublication(validatedPush({ ...override, fetch: api({}) }))).rejects.toThrow(/validation/);
+});
+
+test("unavailable validation metadata cannot authorize automatic publication", async () => {
+  await expect(verifyPublication(validatedPush({ fetch: api({}, validationPath) }))).rejects.toThrow(/refusing publication/);
+});
+
+test("successful validation for a superseded main revision cannot publish", async () => {
+  await expect(verifyPublication(validatedPush({ fetch: api({
+    [validationPath]: validatedRun(), [headPath]: { object: { type: "commit", sha: "b".repeat(40) } },
+  }) }))).rejects.toThrow(/main advanced/);
+});
+
 function automaticRoutes() {
   return {
     [headPath]: { object: { type: "commit", sha: "b".repeat(40) } },

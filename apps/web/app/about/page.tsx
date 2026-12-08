@@ -1,6 +1,5 @@
 import type { Metadata } from "next"
 import { AboutPageContent } from "@/components/core/about/about-page-content"
-import { SiteShell } from "@/components/core/site/site-shell"
 import { getCatalog } from "@/lib/core/catalog/catalog"
 
 export const metadata: Metadata = {
@@ -12,9 +11,5 @@ export const metadata: Metadata = {
 export default async function AboutPage() {
   const catalog = await getCatalog()
 
-  return (
-    <SiteShell currentPage="about">
-      <AboutPageContent shades={catalog.shades} />
-    </SiteShell>
-  )
+  return <AboutPageContent shades={catalog.shades} />
 }

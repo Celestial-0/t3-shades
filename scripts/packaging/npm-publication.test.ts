@@ -84,6 +84,10 @@ async function archiveFixture() {
         "package/LICENSE": "MIT", "package/dist/index.js": "export {};",
         "package/dist/index.d.ts": "export {};", "package/dist/bin.js": "#!/usr/bin/env bun\n",
         "package/dist/registry/palette-defaults.json": "{}",
+        "package/skills/create-t3-shade/SKILL.md": "Fixture skill instructions",
+        "package/skills/create-t3-shade/theme-reference.md": "Fixture theme reference",
+        "package/skills/contribute-t3-shade/SKILL.md": "Fixture contribution instructions",
+        "package/skills/contribute-t3-shade/pr-template.md": "Fixture PR template",
       }).bytes();
       await writeFile(path.join(directory, pkg.archive), bytes);
       prepared.packages.push(describeArchive(pkg.name, version, pkg.archive, bytes));

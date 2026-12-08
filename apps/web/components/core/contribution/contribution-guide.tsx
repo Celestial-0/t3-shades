@@ -1,3 +1,9 @@
+import { ContributionSkill } from "@/components/core/contribution/contribution-skill"
+import {
+  DocsHeader,
+  DocsPage,
+  DocsSection,
+} from "@/components/core/docs/docs-page"
 import type {
   ContributionBlock,
   ContributionDocument,
@@ -74,59 +80,29 @@ function GuideBlocks({
 }
 
 export function ContributionGuide({ guide }: { guide: ContributionDocument }) {
+  const toc = guide.sections.map((section) => ({
+    title: section.title,
+    url: `#${section.id}`,
+    depth: 2,
+  }))
+
   return (
-    <div className="mx-auto max-w-5xl">
-      <header className="mb-8 max-w-prose space-y-4">
-        <h1 className="text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
-          {guide.title}
-        </h1>
-        <div className="space-y-4 text-base leading-7">
-          <GuideBlocks blocks={guide.introduction} title={guide.title} />
-        </div>
-      </header>
-      <div className="grid min-w-0 gap-10 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-12">
-        <nav
-          aria-label="On this page"
-          className="self-start text-sm lg:sticky lg:top-8"
-        >
-          <p className="mb-3 font-medium">On this page</p>
-          <ul className="space-y-1">
-            {guide.sections.map((section) => (
-              <li key={section.id}>
-                <a
-                  href={`#${section.id}`}
-                  className="block rounded-sm py-2 leading-5 text-muted-foreground underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  {section.title}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </nav>
-        <article
-          aria-label="Publishing instructions"
-          className="max-w-prose min-w-0 space-y-12"
-        >
-          {guide.sections.map((section) => (
-            <section
-              key={section.id}
-              aria-labelledby={section.id}
-              className="space-y-5"
-            >
-              <h2
-                id={section.id}
-                tabIndex={-1}
-                className="scroll-mt-8 rounded-sm text-2xl font-semibold tracking-tight text-balance outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                {section.title}
-              </h2>
-              <div className="space-y-5 text-base leading-7 break-words">
-                <GuideBlocks blocks={section.blocks} title={section.title} />
-              </div>
-            </section>
-          ))}
-        </article>
-      </div>
-    </div>
+    <DocsPage
+      header={
+        <DocsHeader title={guide.title}>
+          <ContributionSkill>
+            <GuideBlocks blocks={guide.introduction} title={guide.title} />
+          </ContributionSkill>
+        </DocsHeader>
+      }
+      toc={toc}
+      articleLabel="Publishing instructions"
+    >
+      {guide.sections.map((section) => (
+        <DocsSection key={section.id} id={section.id} title={section.title}>
+          <GuideBlocks blocks={section.blocks} title={section.title} />
+        </DocsSection>
+      ))}
+    </DocsPage>
   )
 }

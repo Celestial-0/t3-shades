@@ -7,31 +7,27 @@ import { installationFixture, sourceFixture } from "../support/installation-fixt
 
 test("downloads enforce streamed registry and theme limits before writes, without trusting Content-Length", async () => {
   const f = await installationFixture();
-  const originalFetch = globalThis.fetch;
   try {
-    const source = { dir: f.dir, registryUrl: "https://registry.invalid/index.json" };
-    globalThis.fetch = (async () => new Response("", { headers: { "content-length": String(8 * 1024 * 1024 + 1) } })) as typeof fetch;
-    await assert.rejects(() => loadRegistry(source), /byte limit/i);
-    globalThis.fetch = (async () => new Response(Buffer.alloc(8 * 1024 * 1024 + 1))) as typeof fetch;
-    await assert.rejects(() => loadRegistry(source), /byte limit/i);
-    globalThis.fetch = (async (url: string | URL | Request) => String(url).includes("registry.invalid")
+    const source = { dir: f.dir, registryUrl: "http://127.0.0.1:1/index.json" };
+    const declared = { ...source, fetcher: async () => new Response("", { headers: { "content-length": String(8 * 1024 * 1024 + 1) } }) };
+    await assert.rejects(() => loadRegistry(declared), /byte limit/i);
+    const streamed = { ...source, fetcher: async () => new Response(Buffer.alloc(8 * 1024 * 1024 + 1)) };
+    await assert.rejects(() => loadRegistry(streamed), /byte limit/i);
+    const oversizedTheme = { ...source, fetcher: async (url: string) => url === source.registryUrl
       ? new Response(JSON.stringify(f.index))
-      : new Response(Buffer.alloc(512 * 1024 + 1))) as typeof fetch;
-    await assert.rejects(() => installShade("frost", source), /byte limit/i);
+      : new Response(Buffer.alloc(512 * 1024 + 1)) };
+    await assert.rejects(() => installShade("frost", oversizedTheme), /byte limit/i);
     assert.deepEqual(await readdir(f.dir), []);
-  } finally { globalThis.fetch = originalFetch; await rm(f.root, { recursive: true, force: true }); }
+  } finally { await rm(f.root, { recursive: true, force: true }); }
 });
 
 test("download deadlines abort stalled registry requests", async () => {
-  const originalFetch = globalThis.fetch;
-  try {
-    globalThis.fetch = ((_url: unknown, init?: RequestInit) => new Promise((_resolve, reject) => {
-      init?.signal?.addEventListener("abort", () => reject(init.signal!.reason), { once: true });
-    })) as typeof fetch;
-    const start = Date.now();
-    await assert.rejects(() => loadRegistry({ registryUrl: "https://registry.invalid/index.json", timeoutMs: 20 }), /timed out/i);
-    assert.ok(Date.now() - start < 1000);
-  } finally { globalThis.fetch = originalFetch; }
+  const fetcher = (_url: string, init?: RequestInit) => new Promise<Response>((_resolve, reject) => {
+    init?.signal?.addEventListener("abort", () => reject(init.signal!.reason), { once: true });
+  });
+  const start = Date.now();
+  await assert.rejects(() => loadRegistry({ registryUrl: "https://registry.invalid/index.json", timeoutMs: 20, fetcher }), /timed out/i);
+  assert.ok(Date.now() - start < 1000);
 });
 
 test("registry generation refuses linked output directories without overwriting unrelated files", async () => {

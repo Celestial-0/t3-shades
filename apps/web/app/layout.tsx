@@ -4,6 +4,7 @@ import localFont from "next/font/local"
 
 import "./globals.css"
 import { ThemeProvider } from "@/components/core/site/theme-provider"
+import { SiteShell } from "@/components/core/site/site-shell"
 import { cn } from "@/lib/utils"
 
 const fontBody = DM_Sans({
@@ -19,7 +20,7 @@ const fontPreview = Inter({
 })
 
 const fontHeading = localFont({
-  src: "./fonts/chewy/Chewy-Regular.ttf",
+  src: "./fonts/chewy/Chewy-Regular.woff2",
   variable: "--font-chewy",
   weight: "400",
   style: "normal",
@@ -27,7 +28,7 @@ const fontHeading = localFont({
 })
 
 const fontLogo = localFont({
-  src: "./fonts/dynapuff/DynaPuff-SemiBold.ttf",
+  src: "./fonts/dynapuff/DynaPuff-SemiBold.woff2",
   variable: "--font-dynapuff",
   weight: "600",
   style: "normal",
@@ -38,6 +39,7 @@ const fontMono = JetBrains_Mono({
   subsets: ["latin"],
   variable: "--font-mono",
   display: "swap",
+  preload: false,
 })
 
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? ""
@@ -101,6 +103,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      data-type="software"
       suppressHydrationWarning
       className={cn(
         "antialiased",
@@ -114,7 +117,9 @@ export default function RootLayout({
       )}
     >
       <body className="bg-background text-foreground selection:bg-primary selection:text-primary-foreground">
-        <ThemeProvider>{children}</ThemeProvider>
+        <ThemeProvider>
+          <SiteShell>{children}</SiteShell>
+        </ThemeProvider>
       </body>
     </html>
   )

@@ -1,6 +1,10 @@
 name: Publish Static Marketplace
 
 on:
+  workflow_run:
+    workflows: [Validate Shades & Packages]
+    types: [completed]
+    branches: [main]
   workflow_call:
     inputs:
       source_sha:
@@ -9,7 +13,7 @@ on:
       approval_run_id:
         required: true
         type: string
-  # A deliberate retry for the initial release or a failed post-merge publication.
+  # Owner-controlled recovery alongside automatic validated-main publication.
   workflow_dispatch:
     inputs:
       source_sha:
@@ -28,7 +32,13 @@ concurrency:
 jobs:
   authorize:
     name: Authorize exact source publication
-    if: github.ref == 'refs/heads/main'
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' || inputs.approval_run_id != '' ||
+      (github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -49,8 +59,10 @@ jobs:
         id: authorize
         env:
           GH_TOKEN: ${{ github.token }}
-          SOURCE_SHA: ${{ inputs.source_sha || github.sha }}
+          SOURCE_SHA: ${{ inputs.source_sha || github.event.workflow_run.head_sha || github.sha }}
           APPROVAL_RUN_ID: ${{ inputs.approval_run_id }}
+          VALIDATION_RUN_ID: ${{ github.event_name == 'workflow_run' && !inputs.approval_run_id && github.event.workflow_run.id || '' }}
+          VALIDATION_RUN_ATTEMPT: ${{ github.event_name == 'workflow_run' && !inputs.approval_run_id && github.event.workflow_run.run_attempt || '' }}
         run: bun scripts/publishing/publication-policy-github.ts
 
   build-registry:
@@ -126,6 +138,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           SOURCE_SHA: ${{ needs.authorize.outputs.source }}
           APPROVAL_RUN_ID: ${{ inputs.approval_run_id }}
+          VALIDATION_RUN_ID: ${{ github.event_name == 'workflow_run' && !inputs.approval_run_id && github.event.workflow_run.id || '' }}
+          VALIDATION_RUN_ATTEMPT: ${{ github.event_name == 'workflow_run' && !inputs.approval_run_id && github.event.workflow_run.run_attempt || '' }}
         run: bun scripts/publishing/publication-policy-github.ts
 
       # Registry and site share this verified artifact; no generated commit is pushed to main.

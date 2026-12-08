@@ -16,9 +16,10 @@ import {
   type RegistryEntry,
   type RegistryIndex
 } from "@t3-shades/core";
-import { fetchBytes } from "../download.js";
+import { fetchBytes, type DownloadFetcher } from "../download.js";
 import { findRepoRoot } from "../paths.js";
 
+/** Keep options unchanged while a command is pending. */
 export interface SourceOptions {
   local?: boolean;
   repoRoot?: string;
@@ -27,6 +28,8 @@ export interface SourceOptions {
   registryUrl?: string;
   /** A shorter deadline may be chosen; the maximum is 15 seconds. */
   timeoutMs?: number;
+  /** Optional fetch-compatible adapter for this command's remote downloads. */
+  fetcher?: DownloadFetcher;
 }
 
 function normalizeRepo(opts?: SourceOptions): { repository: string; branch: string } {
@@ -65,7 +68,7 @@ export async function loadRegistry(opts?: SourceOptions): Promise<{ index: Regis
     process.env.T3_SHADES_REGISTRY_URL ??
     `https://${owner.toLowerCase()}.github.io/${prefix}marketplace/registry.json`;
 
-  const index = parseRegistryIndex(JSON.parse((await fetchBytes(registryUrl, MAX_REGISTRY_BYTES, opts?.timeoutMs)).toString("utf8")));
+  const index = parseRegistryIndex(JSON.parse((await fetchBytes(registryUrl, MAX_REGISTRY_BYTES, opts?.timeoutMs, opts?.fetcher)).toString("utf8")));
   return { index, localRoot: null };
 }
 

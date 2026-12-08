@@ -1,6 +1,5 @@
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
-import { SiteShell } from "@/components/core/site/site-shell"
 import { ShadeDetail } from "@/components/core/shade-detail/shade-detail"
 import { getCatalog, getShade } from "@/lib/core/catalog/catalog"
 
@@ -23,9 +22,5 @@ export default async function Page({ params }: Props) {
   const { id } = await params
   const shade = await getShade(id)
   if (!shade) notFound()
-  return (
-    <SiteShell>
-      <ShadeDetail shade={shade} />
-    </SiteShell>
-  )
+  return <ShadeDetail shade={shade} />
 }

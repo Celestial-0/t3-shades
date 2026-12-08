@@ -3,15 +3,11 @@ import { lstat, mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises"
 import path from "node:path";
 import os from "node:os";
 import {
-  ALLOWED_BACKGROUND_EXTENSIONS,
   CANONICAL_BACKGROUND_FILENAMES,
   isReservedShadeId,
   assertSafeDirectory,
-  MAX_BACKGROUND_BYTES,
   MAX_THEME_BYTES,
   readBoundedFile,
-  regularFileInfo,
-  validateBackgroundImage,
   SHADE_ID_REGEX,
   validateAllShades,
   validateShadeDirectory,
@@ -23,6 +19,7 @@ import {
   type ValidationIssue
 } from "@t3-shades/core";
 import { findRepoRoot, resolveThemesDir } from "../paths.js";
+import { readPersonalSidecar } from "../personal-sidecar.js";
 import { prepareFileTransaction } from "../transaction.js";
 
 export interface ValidateCommandResult {
@@ -159,17 +156,9 @@ export async function packShade(
   }
 
   const theme: ThemeFileV1 = { ...themeCheck.theme!, name: opts?.name ?? themeCheck.theme!.name };
-  let backgroundBytes: Buffer | null = null;
-  let targetBgName: string | null = null;
-  for (const ext of ALLOWED_BACKGROUND_EXTENSIONS) {
-    const candidate = path.join(themesDir, `${id}${ext}`);
-    if (await regularFileInfo(candidate)) {
-      if (targetBgName) throw new Error("Multiple source sidecars; keep exactly one background image before packing.");
-      backgroundBytes = await readBoundedFile(candidate, MAX_BACKGROUND_BYTES, themesDir);
-      await validateBackgroundImage(backgroundBytes, candidate);
-      targetBgName = ext === ".jpeg" ? "background.jpg" : `background${ext}`;
-    }
-  }
+  const sidecar = await readPersonalSidecar(themesDir, id, "packing");
+  const backgroundBytes = sidecar?.bytes ?? null;
+  const targetBgName = sidecar ? `background${sidecar.extension}` : null;
   if (backgroundBytes && (!opts?.artworkLicense?.trim() || !opts?.artworkSource?.trim())) throw new Error("Packing artwork requires explicit --artwork-license and --artwork-source declarations. Do not infer original-artwork or redistribution rights.");
 
   const repoRoot = opts?.outRoot ?? findRepoRoot() ?? process.cwd();

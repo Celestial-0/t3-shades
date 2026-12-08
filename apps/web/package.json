@@ -1,6 +1,6 @@
 {
   "name": "@t3-shades/web",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "type": "module",
   "private": true,
   "scripts": {
@@ -20,12 +20,14 @@
     "@t3-shades/core": "workspace:*",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
+    "lenis": "^1.3.30",
     "motion": "^14.14.0",
     "next": "16.4.6",
     "next-themes": "^0.4.6",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "shadcn": "^4.23.1",
+    "torph": "^0.2.0",
     "tw-animate-css": "^1.4.0"
   },
   "devDependencies": {

@@ -1,6 +1,5 @@
 "use client"
 
-import { useState } from "react"
 import { CopyButton } from "@/components/interior/copy-button"
 
 export function DetailInstallActions({
@@ -10,8 +9,6 @@ export function DetailInstallActions({
   command: string
   agentText: string
 }) {
-  const [copyFailed, setCopyFailed] = useState(false)
-
   return (
     <div
       role="group"
@@ -30,33 +27,17 @@ export function DetailInstallActions({
           value={command}
           label="Copy Bun install"
           copiedLabel="Copied"
-          errorLabel="Try again"
-          className="flex-1"
-          onCopyStart={() => setCopyFailed(false)}
-          onError={() => setCopyFailed(true)}
+          errorDescription="Select the command above and copy it manually."
+          className="flex-auto"
         />
         <CopyButton
           value={agentText}
           label="Copy for agent"
           copiedLabel="Copied"
-          errorLabel="Try again"
-          className="flex-1"
-          onCopyStart={() => setCopyFailed(false)}
-          onError={() => setCopyFailed(true)}
+          errorDescription="Select and copy the agent prompt in the install instructions below."
+          className="flex-auto"
         />
       </div>
-      {copyFailed ? (
-        <p role="status" className="text-xs leading-5 text-muted-foreground">
-          Clipboard unavailable. Select the command above, or{" "}
-          <a
-            href="#agent-install"
-            className="rounded-sm underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            select the agent prompt below
-          </a>
-          .
-        </p>
-      ) : null}
     </div>
   )
 }

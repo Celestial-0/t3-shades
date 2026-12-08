@@ -45,6 +45,25 @@ test("shared publication builds the explicit merged source before saving one ver
   expect(build.steps.findIndex((step: any) => step.uses?.startsWith("actions/upload-pages-artifact"))).toBeGreaterThan(checkIndex);
 });
 
+test("Pages follows successful main push validation and carries its immutable source and run identity to both gates", async () => {
+  const config = await workflow("publish-registry.yml");
+  expect(config.on.workflow_run).toEqual({
+    workflows: ["Validate Shades & Packages"], types: ["completed"], branches: ["main"],
+  });
+  const authorize = config.jobs.authorize;
+  expect(authorize.if).toContain("github.event.workflow_run.event == 'push'");
+  expect(authorize.if).toContain("github.event.workflow_run.conclusion == 'success'");
+  expect(authorize.if).toContain("inputs.approval_run_id");
+  const gate = authorize.steps.find((step: any) => step.run?.includes("publication-policy-github"));
+  expect(gate.env.SOURCE_SHA).toContain("github.event.workflow_run.head_sha");
+  for (const job of [authorize, config.jobs["deploy-site"]]) {
+    const step = job.steps.find((step: any) => step.run?.includes("publication-policy-github"));
+    expect(step.env.VALIDATION_RUN_ID).toContain("github.event.workflow_run.id");
+    expect(step.env.VALIDATION_RUN_ATTEMPT).toContain("github.event.workflow_run.run_attempt");
+    expect(step.env.VALIDATION_RUN_ID).toContain("!inputs.approval_run_id");
+  }
+});
+
 test("publication never pushes generated commits and deploys on a fresh guarded runner", async () => {
   const config = await workflow("publish-registry.yml");
   const deploy = config.jobs["deploy-site"];

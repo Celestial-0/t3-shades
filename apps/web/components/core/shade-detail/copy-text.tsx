@@ -1,14 +1,13 @@
 "use client"
 
-import { useId, useRef, useState } from "react"
+import { useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { CopyButton } from "@/components/interior/copy-button"
 
 /** Always-visible, selectable text remains usable when clipboard access is denied. */
 export function CopyText({ label, text }: { label: string; text: string }) {
   const textRef = useRef<HTMLPreElement>(null)
-  const statusId = useId()
-  const [message, setMessage] = useState("")
+  const [selectionMessage, setSelectionMessage] = useState("")
 
   function selectText() {
     const element = textRef.current
@@ -16,56 +15,40 @@ export function CopyText({ label, text }: { label: string; text: string }) {
     element.focus({ preventScroll: true })
     const selection = window.getSelection()
     if (!selection) {
-      setMessage(
-        "Focus the text below and select it manually, then copy with your keyboard or selection menu."
-      )
+      setSelectionMessage("Select the text manually")
       return
     }
     const range = document.createRange()
     range.selectNodeContents(element)
     selection.removeAllRanges()
     selection.addRange(range)
-    setMessage("Text selected. Copy with your keyboard or selection menu.")
+    setSelectionMessage("Selected. Copy manually")
   }
 
   return (
     <div className="grid min-w-0 gap-4">
-      <div className="space-y-3">
-        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
-          <CopyButton
-            className="w-full sm:w-auto"
-            value={text}
-            label={`Copy ${label}`}
-            copiedLabel="Copied"
-            errorLabel="Try again"
-            onCopyStart={() => setMessage("Copying…")}
-            onCopy={() => setMessage(`Copied ${label}.`)}
-            onError={() =>
-              setMessage(
-                "Clipboard blocked or unavailable. Select the text below and copy with your keyboard or selection menu. You can retry Copy."
-              )
-            }
-            announce={false}
-            aria-describedby={statusId}
-          />
-          <Button
-            type="button"
-            variant="outline"
-            className="h-auto min-h-9 w-full py-2 whitespace-normal sm:w-auto"
-            onClick={selectText}
-          >
-            Select {label} text
-          </Button>
-        </div>
-        <p
-          id={statusId}
-          role="status"
-          aria-live="polite"
-          aria-atomic="true"
-          className="min-h-6 text-sm leading-6 text-pretty text-muted-foreground"
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
+        <CopyButton
+          className="w-full sm:w-auto"
+          value={text}
+          label={`Copy ${label}`}
+          copiedLabel="Copied"
+          onCopyStart={() => setSelectionMessage("")}
+        />
+        <Button
+          type="button"
+          variant="outline"
+          className="h-auto min-h-9 w-full py-2 whitespace-normal sm:w-auto"
+          aria-label={`Select ${label} text`}
+          onClick={selectText}
         >
-          {message || "You can also select and copy the text directly."}
-        </p>
+          <span aria-hidden="true">
+            {selectionMessage || `Select ${label} text`}
+          </span>
+          <span role="status" aria-live="polite" className="sr-only">
+            {selectionMessage}
+          </span>
+        </Button>
       </div>
       <pre
         ref={textRef}

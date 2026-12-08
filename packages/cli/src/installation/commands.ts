@@ -10,10 +10,12 @@ import {
   readBoundedFile,
   SHADE_ID_REGEX,
   validateBackgroundImage,
-  validateThemeFile
+  validateThemeFile,
+  type ValidationIssue
 } from "@t3-shades/core";
 import { fetchBytes } from "../download.js";
 import { resolveThemesDir } from "../paths.js";
+import { readPersonalSidecar } from "../personal-sidecar.js";
 import { findShade, type SourceOptions } from "../registry/commands.js";
 import { prepareFileTransaction } from "../transaction.js";
 
@@ -28,30 +30,42 @@ export interface InstallResult {
   themesDir: string;
   themePath: string;
   backgroundPath: string | null;
+  warnings?: ValidationIssue[];
+}
+
+interface InstallOptions {
+  dir?: string;
+  force?: boolean;
+  dryRun?: boolean;
+  verify?: boolean;
+  /** Read personal <id>.json and optional <id>.<image-extension> files. */
+  from?: string;
 }
 
 export async function installShade(
   id: string,
-  opts?: SourceOptions & {
-    dir?: string;
-    force?: boolean;
-    dryRun?: boolean;
-    verify?: boolean;
-  }
+  opts?: SourceOptions & InstallOptions
 ): Promise<InstallResult> {
   if (!SHADE_ID_REGEX.test(id) || isReservedShadeId(id)) {
     throw new Error(`Invalid or reserved shade id "${id}".`);
   }
 
+  if (opts?.verify === false) throw new Error("SHA-256 verification is mandatory; --no-verify is not supported.");
+  if (opts?.from !== undefined) {
+    if (!opts.from.trim()) throw new Error("--from requires a source directory.");
+    if (opts.local || opts.repoRoot !== undefined || opts.repository !== undefined || opts.branch !== undefined || opts.registryUrl !== undefined) {
+      throw new Error("--from cannot be combined with registry source options (--local, --repo or --branch).");
+    }
+    return installPersonalTheme(id, opts.from, opts);
+  }
+
   const { entry, localRoot, repository, branch } = await findShade(id, opts);
-  const themesDir = resolveThemesDir(opts?.dir);
   const { themeUrl, backgroundUrl } = buildRawAssetUrls(entry, repository, branch);
 
   const themeBytes = localRoot
      ? await readBoundedFile(path.join(localRoot, entry.files.theme), MAX_THEME_BYTES, localRoot)
-    : await fetchBytes(themeUrl, MAX_THEME_BYTES, opts?.timeoutMs);
+    : await fetchBytes(themeUrl, MAX_THEME_BYTES, opts?.timeoutMs, opts?.fetcher);
 
-  if (opts?.verify === false) throw new Error("SHA-256 verification is mandatory; --no-verify is not supported.");
   {
     const actualHash = sha256Hex(themeBytes);
     if (actualHash !== entry.sha256.theme) {
@@ -80,7 +94,7 @@ export async function installShade(
   if (entry.files.background && entry.backgroundFile) {
     backgroundBytes = localRoot
       ? await readBoundedFile(path.join(localRoot, entry.files.background), MAX_BACKGROUND_BYTES, localRoot)
-      : await fetchBytes(backgroundUrl!, MAX_BACKGROUND_BYTES, opts?.timeoutMs);
+      : await fetchBytes(backgroundUrl!, MAX_BACKGROUND_BYTES, opts?.timeoutMs, opts?.fetcher);
 
     {
       const actualBgHash = sha256Hex(backgroundBytes);
@@ -97,16 +111,6 @@ export async function installShade(
     targetBgExt = rawExt === ".jpeg" ? ".jpg" : rawExt;
   }
 
-  const themePath = path.join(themesDir, `${id}.json`);
-  const backgroundPath = targetBgExt ? path.join(themesDir, `${id}${targetBgExt}`) : null;
-
-  const names = [`${id}.json`, ...ALLOWED_BACKGROUND_EXTENSIONS.map((ext) => `${id}${ext}`)];
-  const desired = new Map<string, Buffer | null>(names.map((name) => [name, null]));
-  desired.set(`${id}.json`, themeBytes);
-  if (backgroundPath && backgroundBytes) desired.set(path.basename(backgroundPath), backgroundBytes);
-  const operation = await prepareFileTransaction(themesDir, desired);
-  const conflict = operation.changedExistingNames[0];
-  if (conflict && !opts?.force) throw new Error(`File ${path.join(themesDir, conflict)} has local differences. Re-run with --force to overwrite or remove it.`);
   const theme = themeCheck.theme;
   if (!theme || theme.name !== entry.name || theme.appearance !== entry.appearance ||
       (theme.appearance === "light" || Boolean(theme.variants?.light)) !== entry.supportsLightVariant ||
@@ -116,10 +120,36 @@ export async function installShade(
     throw new Error("Downloaded theme metadata/capabilities differ from registry; rebuild or refresh the registry.");
   }
 
+  return installFiles(id, entry.name, themeBytes, backgroundBytes, targetBgExt, opts);
+}
+
+async function installPersonalTheme(id: string, source: string, opts: InstallOptions): Promise<InstallResult> {
+  const sourceDir = path.resolve(source);
+  const themeBytes = await readBoundedFile(path.join(sourceDir, `${id}.json`), MAX_THEME_BYTES, sourceDir);
+  const sidecar = await readPersonalSidecar(sourceDir, id, "installing");
+  const check = validateThemeFile(JSON.parse(themeBytes.toString("utf8")) as unknown, { expectsBackgroundImage: sidecar !== null });
+  const errors = check.issues.filter((issue) => issue.severity === "error");
+  if (!check.theme || errors.length) throw new Error(`Source theme failed validation: ${errors.map((issue) => issue.message).join("; ")}`);
+  const result = await installFiles(id, check.theme.name, themeBytes, sidecar?.bytes ?? null, sidecar?.extension ?? null, opts);
+  return { ...result, warnings: check.issues.filter((issue) => issue.severity === "warning") };
+}
+
+async function installFiles(id: string, name: string, themeBytes: Buffer, backgroundBytes: Buffer | null, targetBgExt: string | null, opts?: InstallOptions): Promise<InstallResult> {
+  const themesDir = resolveThemesDir(opts?.dir);
+  const themePath = path.join(themesDir, `${id}.json`);
+  const backgroundPath = targetBgExt ? path.join(themesDir, `${id}${targetBgExt}`) : null;
+  const names = [`${id}.json`, ...ALLOWED_BACKGROUND_EXTENSIONS.map((ext) => `${id}${ext}`)];
+  const desired = new Map<string, Buffer | null>(names.map((file) => [file, null]));
+  desired.set(`${id}.json`, themeBytes);
+  if (backgroundPath && backgroundBytes) desired.set(path.basename(backgroundPath), backgroundBytes);
+  const operation = await prepareFileTransaction(themesDir, desired);
+  const conflict = operation.changedExistingNames[0];
+  if (conflict && !opts?.force) throw new Error(`File ${path.join(themesDir, conflict)} has local differences. Re-run with --force to overwrite or remove it.`);
+
   if (opts?.dryRun) {
     return {
       id,
-      name: entry.name,
+      name,
       status: "dry-run",
       themesDir,
       themePath,
@@ -127,12 +157,12 @@ export async function installShade(
     };
   }
 
-  if (!operation.changed) return { id, name: entry.name, status: "up-to-date", themesDir, themePath, backgroundPath };
+  if (!operation.changed) return { id, name, status: "up-to-date", themesDir, themePath, backgroundPath };
   await operation.execute();
 
   return {
     id,
-    name: entry.name,
+    name,
     status: operation.existingNames.length ? "updated" : "installed",
     themesDir,
     themePath,

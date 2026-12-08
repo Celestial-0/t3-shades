@@ -1,5 +1,5 @@
 {
-  "$schema": "https://turborepo.dev/schema.json",
+  "$schema": "https://v2-11-14.turborepo.dev/schema.json",
   "tasks": {
     "//#prepare:marketplace": {
       "dependsOn": ["@t3-shades/core#build"],
