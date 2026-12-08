@@ -20,7 +20,7 @@ Select one working CLI command prefix and keep it throughout:
 - Installed CLI: `bunx t3-shades@latest`.
 - Trusted source checkout: build Core then CLI with Bun, and use `bun /absolute/path/to/packages/cli/dist/bin.js`.
 
-Run that prefix with `--help`. It must support `install <id> --from <sourceDir>`. If the installed release lacks it or the package cannot load, report the failure and use a trusted checkout only if one is available. Never bypass validation with manual copies into T3's themes directory.
+Run that prefix with `--help`. It must support `install <id> --from <sourceDir>`. If the installed release lacks it or the package cannot load, report the failure and any deliberate switch to an available trusted checkout, then repeat the checks with the selected prefix. Keep source selection explicit. Never bypass validation with manual copies into T3's themes directory.
 
 ## 2. Create the personal files
 
@@ -42,25 +42,25 @@ Personal files require no `shade.json`, GitHub identity or license declaration. 
 
 ## 3. Validate and refine
 
-Run these separately, replacing `<cli>` with the selected prefix and quoting real paths according to the current shell:
+Resolve the intended themes directory from an explicit user path, `T3_THEMES_DIR`, `T3_USERDATA_DIR/themes`, then `~/.t3/userdata/themes`. Use a fresh disposable directory only when a detached preview was requested. Run these separately, replacing `<cli>` with the selected prefix and `<themes-directory>` with the actual destination, quoting real paths according to the current shell:
 
 ```sh
 <cli> validate "./t3-shades/<id>/<id>.json" --strict --json
-<cli> install <id> --from "./t3-shades/<id>" --dry-run --json
+<cli> install <id> --from "./t3-shades/<id>" --dir "<themes-directory>" --dry-run --json
 ```
 
-The first command checks palette/CSS and contrast warnings. The dry-run also decodes the sidecar, checks its format/size and inspects the actual installation destination without writing. Fix validation failures and low contrast, then rerun the affected command. Stop on failures; keep the generated files available for correction. If the destination conflicts with an existing theme, preserve it and report the conflict. Choose a fresh ID or agree how to preserve the existing files; `--force` is an explicit overwrite choice.
+The first command checks palette/CSS and contrast warnings. The dry-run also decodes the sidecar, checks its format/size and inspects the actual installation destination without writing. Review the reported warnings and create/update/unchanged/remove paths. Fix validation failures and low contrast, then rerun the affected command. Stop on failures; keep the generated files available for correction. If the destination conflicts with an existing theme, preserve it and report the conflict. Choose a fresh ID or agree how to preserve the existing files; `--force` is an explicit overwrite choice.
 
 For “darker panels,” “more purple,” “less wallpaper” or similar refinements, retain the image and ID, change the relevant roles or overlay, and repeat validation. Preserve unrelated choices. Update installed files only when installation of that refinement was requested. When an actual T3 Code view is available and the user requested visual checking, inspect readability, focus/selection and wallpaper composition; otherwise describe rendering as unverified in T3 Code. A gallery illustration does not verify custom CSS.
 
 ## 4. Deliver, or install when requested
 
-Creation finishes with the saved theme/image paths, a sentence explaining the palette choices, actual validation results and any limitations. Include the install command. A request to create alone ends with local files and a dry-run.
+Creation finishes with the saved theme/image paths, a sentence explaining the palette choices, actual validation results and any limitations. Lead copied guidance with the preview command, explain what to review, then give a separate install command with the same prefix, source and destination. A request to create alone ends with local files and a dry-run.
 
-When the user asks to install, run the same dry-run with the same explicit `--dir` if one was supplied, then install without `--dry-run` after it passes:
+When the user asks to install, rerun the preview for the actual destination, review it and stop if it fails. Then install separately without `--dry-run`, keeping the same CLI version, source directory, working directory, environment and explicit `--dir` value:
 
 ```sh
-<cli> install <id> --from "./t3-shades/<id>"
+<cli> install <id> --from "./t3-shades/<id>" --dir "<themes-directory>"
 ```
 
 Installation places `<id>.json` beside `<id>.<ext>` in the resolved T3 themes directory. It does not activate the theme. Tell the user to select it in T3 Code Settings → Appearance → Theme. Activate through available T3 tools only when explicitly requested.

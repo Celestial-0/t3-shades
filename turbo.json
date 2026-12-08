@@ -26,7 +26,7 @@
       "outputs": []
     },
     "@t3-shades/web#test": {
-      "dependsOn": ["build"],
+      "dependsOn": ["^build"],
       "outputs": []
     },
     "lint": {

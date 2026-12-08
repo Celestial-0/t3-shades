@@ -1,6 +1,7 @@
 "use client"
 
-import { CopyButton } from "@/components/interior/copy-button"
+import { CopyButton } from "@/components/ui/copy-button"
+import { CodeBlock, CodeBlockContent } from "@/components/ui/code-block"
 
 export function DetailInstallActions({
   command,
@@ -15,13 +16,15 @@ export function DetailInstallActions({
       aria-label="Install this Shade"
       className="grid w-full min-w-0 gap-2 sm:w-auto sm:max-w-1/2 sm:shrink-0"
     >
-      <pre
-        tabIndex={0}
-        aria-label="Bun install command"
-        className="min-w-0 rounded-md border bg-muted/40 px-3 py-2 font-mono text-xs leading-6 break-words whitespace-pre-wrap outline-none select-text focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <code>{command}</code>
-      </pre>
+      <CodeBlock className="rounded-md border-border bg-muted/40 dark:bg-muted/40">
+        <CodeBlockContent
+          aria-label="Bun install command"
+          wrap
+          className="px-3 py-2 text-xs leading-6 break-words select-text"
+        >
+          {command}
+        </CodeBlockContent>
+      </CodeBlock>
       <div className="flex min-w-0 flex-wrap gap-2">
         <CopyButton
           value={command}

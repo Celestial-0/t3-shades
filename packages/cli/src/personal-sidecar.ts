@@ -6,6 +6,7 @@ import {
   regularFileInfo,
   validateBackgroundImage
 } from "@t3-shades/core";
+import { CommandError } from "./errors.js";
 
 interface PersonalSidecar {
   bytes: Buffer;
@@ -18,9 +19,10 @@ export async function readPersonalSidecar(sourceDir: string, id: string, context
   for (const ext of ALLOWED_BACKGROUND_EXTENSIONS) {
     const candidate = path.join(sourceDir, `${id}${ext}`);
     if (await regularFileInfo(candidate)) {
-      if (sidecar) throw new Error(`Multiple source sidecars; keep exactly one background image before ${context}.`);
+      if (sidecar) throw new CommandError("SOURCE_INVALID", `Multiple source sidecars; keep exactly one background image before ${context}.`, { details: { path: sourceDir, id } });
       const bytes = await readBoundedFile(candidate, MAX_BACKGROUND_BYTES, sourceDir);
-      await validateBackgroundImage(bytes, candidate);
+      try { await validateBackgroundImage(bytes, candidate); }
+      catch (cause) { throw new CommandError("VALIDATION_FAILED", (cause as Error).message, { details: { id, path: candidate }, cause }); }
       sidecar = { bytes, extension: ext === ".jpeg" ? ".jpg" : ext };
     }
   }

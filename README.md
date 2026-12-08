@@ -10,13 +10,17 @@ This is a community-run project, not affiliated with Ping / T3 Code.
 
 ## Install a Shade
 
-Run the CLI with Bun to install a complete bundle. First add `--dry-run` to check the bundle and destination without writing files:
+Run the CLI with Bun to preview a complete bundle before installing it:
+
+```bash
+bunx t3-shades@latest install tsaritsa --dry-run
+```
+
+Review the hashes, attribution, custom CSS and existing theme or wallpaper files, then run the install separately. Stop if any check fails; do not bypass verification or force an overwrite.
 
 ```bash
 bunx t3-shades@latest install tsaritsa
 ```
-
-Review the hashes, attribution, custom CSS and existing theme or wallpaper files, then run the install separately. Stop if any check fails; do not bypass verification or force an overwrite.
 
 After installation, select the Shade in T3 Code. The CLI does not apply it for you.
 
@@ -35,7 +39,11 @@ bun packages/cli/dist/bin.js info tsaritsa --local
 bun packages/cli/dist/bin.js install tsaritsa --local --dry-run
 ```
 
-After the checks pass, review the result, then remove `--dry-run` and keep `--local` to install. Compare the bundle hashes with the detail page because a checkout may use a different revision.
+After the checks pass, review the result, then run the separate installation with the same `--local` setting and destination. Compare the bundle hashes with the detail page because a checkout may use a different revision.
+
+```bash
+bun packages/cli/dist/bin.js install tsaritsa --local
+```
 
 The CLI writes `<id>.json` and any sidecar `<id>.<ext>` to `~/.t3/userdata/themes`, or the `--dir` you supply. `T3_THEMES_DIR` and `T3_USERDATA_DIR` also control the destination. Back up affected files. If files differ or stale sidecars exist, stop and agree how to preserve them before making changes.
 
@@ -45,7 +53,7 @@ Remote discovery uses the published Pages registry for `Celestial-0/t3-shades`. 
 - `--branch` / `T3_SHADES_BRANCH` override the asset revision and must match the selected index.
 - `T3_SHADES_REGISTRY_URL` changes only the index URL, including for custom domains. It does not switch asset downloads to the index's declared repository.
 
-Keep the same settings for dry-run and install. For reproducible automation, also keep a reviewed registry snapshot at a trusted immutable index URL.
+Keep the CLI version, selected source, working directory and destination environment settings the same for dry-run and install. If you use `--dir`, pass the same value to both commands. Review the reported create/update/unchanged/remove paths and validation warnings before installation; a preview does not lock files or authorize a later overwrite. For reproducible automation, also keep a reviewed registry snapshot at a trusted immutable index URL and pin the package version.
 
 Derived palettes use canonical OKLCH. Update the client and regenerate the Registry together; mixed legacy/canonical swatches fail the CLI's strict integrity check. See [Core's palette derivation contract](packages/core/README.md#palette-derivation) for fallbacks, generated defaults and migration requirements.
 
@@ -64,7 +72,13 @@ The CLI includes the create-t3-shade agent skill. Give it a local image, attachm
 From a built source checkout, install the skill:
 
 ```sh
-bun packages/cli/dist/bin.js skill install
+bun packages/cli/dist/bin.js skill install --dir .agents/skills --dry-run
+```
+
+Review the selected skill and destination, then run installation separately with the same parent directory:
+
+```sh
+bun packages/cli/dist/bin.js skill install --dir .agents/skills
 ```
 
 Reload your agent's skills, then give it an image:
@@ -85,11 +99,16 @@ The skill saves `<id>.json` beside a matching image in `./t3-shades/<id>/`, vali
 To read the full instructions without installing the skill, run `bun packages/cli/dist/bin.js skill`. To install generated personal files directly:
 
 ```sh
-bun packages/cli/dist/bin.js install my-shade --from ./t3-shades/my-shade --dry-run
-bun packages/cli/dist/bin.js install my-shade --from ./t3-shades/my-shade
+bun packages/cli/dist/bin.js install my-shade --from ./t3-shades/my-shade --dir ./test-themes --dry-run
 ```
 
-`--from` reads install-ready personal files without a registry. It checks theme/CSS/image bytes within the allowed limits and uses the same conflict protection and recovery transaction as registry installs. It cannot be combined with explicit registry source options. For installation, `--dir` selects the themes destination. The source image and differing theme/sidecar files are preserved; review any overwrite separately.
+Review the changes and warnings, then install separately with the same source and destination:
+
+```sh
+bun packages/cli/dist/bin.js install my-shade --from ./t3-shades/my-shade --dir ./test-themes
+```
+
+The example uses a disposable `./test-themes` destination. To install into T3 Code's themes directory, replace that path in both commands with the actual directory. `--from` reads install-ready personal files without a registry. It checks theme/CSS/image bytes within the allowed limits and uses the same conflict protection and recovery transaction as registry installs. It cannot be combined with explicit registry source options. The source image and differing theme/sidecar files are preserved; review any overwrite separately.
 
 These commands work in this checkout. Once a release containing the feature is published, use the equivalent prefix `bunx t3-shades@latest`. Local archive checks do not confirm npm availability. See the [CLI guide](packages/cli/README.md) and packaged [skill](packages/cli/skills/create-t3-shade/SKILL.md). To share a registry bundle, follow the separate [contribution workflow](CONTRIBUTING.md) with real attribution and artwork permission.
 
@@ -100,7 +119,13 @@ These commands work in this checkout. Once a release containing the feature is p
 Use the [contribute-t3-shade skill](packages/cli/skills/contribute-t3-shade/SKILL.md) to prepare an existing theme for registry review. From a built source checkout:
 
 ```sh
-bun packages/cli/dist/bin.js skill install contribute-t3-shade
+bun packages/cli/dist/bin.js skill install contribute-t3-shade --dir .agents/skills --dry-run
+```
+
+Review the preview, then install separately with the same selected skill and destination:
+
+```sh
+bun packages/cli/dist/bin.js skill install contribute-t3-shade --dir .agents/skills
 ```
 
 Reload your agent's skills, then give it the theme's name, ID or source path:
@@ -162,7 +187,7 @@ bun run build
 bun run check
 ```
 
-`check` builds the marketplace, runs tests, lint and typechecking, validates source bundles and verifies exported download bytes. See [TESTING.md](TESTING.md) before adding or reviewing tests.
+`check` builds the marketplace, verifies the built CLI command contract, runs tests, lint and typechecking, validates source bundles and verifies exported download bytes. See [TESTING.md](TESTING.md) before adding or reviewing tests.
 
 Code and tests are grouped by feature. The [web README](apps/web/README.md) explains the app layout; the [Core](packages/core/README.md) and [CLI](packages/cli/README.md) READMEs cover package usage.
 
@@ -246,7 +271,7 @@ Configure a [trusted publisher](https://docs.npmjs.com/trusted-publishers) once 
 
 GitHub Actions OIDC handles publication without an npm token secret. The workflow uses Node 24 and checks for npm 11.5.1 or later. Bun installs dependencies, builds, packs and tests the workspace; npm publishes the archives. The workflow file must exist in `.github/workflows/` on GitHub. Configure npm package access separately as a one-time step.
 
-For a new npm release, bump both package versions together, keep workspace versions and Bun lock metadata aligned, then push once. Both versions must be stable, such as `0.0.4`. Pushes with an already-published version skip npm publication; source changes do not overwrite npm versions. Prereleases need a separate non-`latest` release process. Shade approval and Pages deployment remain separate from npm publication.
+For a new npm release, bump both package versions together, keep workspace versions and Bun lock metadata aligned, then push once. The package manifests determine the intended matching stable version. Pushes with an already-published version skip npm publication; source changes do not overwrite npm versions. Prereleases need a separate non-`latest` release process. Shade approval and Pages deployment remain separate from npm publication.
 
 A newer push does not cancel an in-flight push release. Each accepted npm publication has five minutes to become publicly visible; only visibility reads are retried. If publication fails after Core succeeds, choose Re-run failed jobs on the same Actions run within its 14-day artifact retention period. The publisher checks Core's integrity and publishes only the missing CLI from the saved archives.
 
@@ -259,20 +284,27 @@ bun install --frozen-lockfile
 bun run check
 bun run pack:cli
 bun run verify:cli-release
+bun run verify:cli-release --smoke
 bun run publish:cli
 ```
 
 `pack:cli` rebuilds Core before CLI and writes verified archives plus `release.json` to the ignored `dist/releases/` directory. It checks package identities, exports, licenses, runtime dependencies and executable metadata. Bun resolves the CLI's `workspace:*` dependency to the matching Core version in the archive. Each package's direct `prepack` hook also rebuilds its output; build Core first when packing CLI directly. The code packages contain no Shade bundles or artwork.
 
-`verify:cli-release` checks the manifest, archive contents and integrity without network requests. By default, `publish:cli` performs a read-only npm preflight: it reports which packages would publish without writing anything. The workflow uses `publish:cli --publish` after validation. Preserve the reviewed archives and confirm npm access and the intended bundle source before publication. An authorized maintainer can also publish the prepared `0.0.4` archives manually, Core first, then CLI:
+`verify:cli-commands` runs the existing executable contract against `packages/cli/dist/bin.js` after a build. It is part of `check` and read-only CI; missing or broken built output fails without falling back to source. Core must already be built for source CLI tests, and tests do not compile or install dependencies themselves.
+
+`verify:cli-release` checks the original archives against the manifest's byte lengths, SHA-256 and SHA-512 integrity and inspects package structure without network requests. Its default mode does not execute the packed bin. Add `--smoke` to relocate those exact archives outside the checkout and run the packaged CLI with matching extracted Core. The smoke exercises version/help, both skills and companion files, fixture registry generation, palette defaults, real Sharp image decoding, a local install preview with an absent destination and a JSON failure. `--dir <directory>` selects the prepared candidate for both verification and smoke.
+
+Smoke reports its tested runtime/platform and the versions/paths of declared third-party dependencies reused from the installed development graph. It does not perform fresh dependency resolution, execute a generated package-manager bin shim or establish public npm availability. Canonical-main read-only release validation runs it before uploading the original archives; PR validation runs the built command checks without preparing release archives.
+
+By default, `publish:cli` performs a read-only npm preflight: it reports which packages would publish without writing anything. The workflow uses `publish:cli --publish` after validation. Preserve the reviewed archives and confirm npm access and the intended bundle source before publication. An authorized maintainer can also publish those original archives manually, Core first, then CLI. Replace the quoted placeholders below with the archive filenames recorded in `dist/releases/release.json`:
 
 ```sh
-bun publish ./dist/releases/t3-shades-core-0.0.4.tgz --access public --tag latest
-bun publish ./dist/releases/t3-shades-0.0.4.tgz --access public --tag latest
+bun publish "./dist/releases/<core-archive-from-release.json>" --access public --tag latest
+bun publish "./dist/releases/<cli-archive-from-release.json>" --access public --tag latest
 bun run verify:cli-release --public
 ```
 
-Publish those exact archives without repacking. Public verification is read-only. It checks both exact npm versions, archive integrity, runtime dependency/executable metadata and both `latest` tags, then dry-runs every configured remote Shade in a disposable destination. All hash, palette and source-validation checks are mandatory. Advertise availability only after the public check passes for the source users will install from.
+Publish those exact archives without repacking; equivalent extracted files cannot reconstruct an earlier archive's byte identity. Public verification is read-only. It checks both exact npm versions, archive integrity, runtime dependency/executable metadata and both `latest` tags, then uses the checkout's CLI source functions to dry-run every configured remote Shade in a disposable destination. This remote source check retains all hash, palette and raster checks; it does not launch the published package through `bunx`, test a fresh dependency resolution or prove relocated execution. Advertise availability only after the public check passes for the source users will install from.
 
 Source overrides remain available through `--repo`, `--branch`, `T3_SHADES_REPO`, `T3_SHADES_BRANCH` and `T3_SHADES_REGISTRY_URL`. A custom index URL does not rebase asset downloads; use the trusted repository and asset revision matching that index. A branch override alone does not freeze discovery. Verifying an override source does not verify the default source advertised by commands without overrides.
 

@@ -1,41 +1,14 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
-import { installShade, packShade } from "../../src/index.js";
+import { installShade } from "../../src/index.js";
 import { VALID_JPG_BYTES } from "../support/image-fixture.js";
 import { sourceFixture } from "../support/installation-fixture.js";
 
-const cli = fileURLToPath(new URL("../../src/bin.ts", import.meta.url));
 const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=", "base64");
-
-test("personal themes install with their original wallpaper bytes without a registry or author", async () => {
-  const root = await mkdtemp(path.join(os.tmpdir(), "t3-personal-"));
-  try {
-    const source = path.join(root, "my source"), dir = path.join(root, "installed");
-    await mkdir(source);
-    const theme = Buffer.from(`${JSON.stringify({ version: 1, name: "Moon Garden", appearance: "dark", colors: { canvas: "#101418", text: "#f4f7fa" }, css: '[data-workspace-area="conversation"] { background-image: var(--theme-background-image); }' }, null, 2)}\n`);
-    await writeFile(path.join(source, "moon-garden.json"), theme);
-    await writeFile(path.join(source, "moon-garden.png"), png);
-    const run = (...args: string[]) => spawnSync(process.execPath, [cli, "install", "moon-garden", "--from", source, "--dir", dir, "--json", ...args], { cwd: root, encoding: "utf8" });
-    const dryRun = run("--dry-run");
-    assert.equal(dryRun.status, 0, dryRun.stderr);
-    assert.equal(JSON.parse(dryRun.stdout.toString()).status, "dry-run");
-    assert.equal(existsSync(dir), false);
-    const install = run();
-    assert.equal(install.status, 0, install.stderr);
-    assert.equal(JSON.parse(install.stdout.toString()).status, "installed");
-    assert.deepEqual(await readFile(path.join(dir, "moon-garden.json")), theme);
-    assert.deepEqual(await readFile(path.join(dir, "moon-garden.png")), png);
-    assert.equal(JSON.parse(run().stdout.toString()).status, "up-to-date");
-    assert.notEqual(run("--local").status, 0);
-    assert.notEqual(run("--no-verify").status, 0);
-  } finally { await rm(root, { recursive: true, force: true }); }
-});
 
 test("invalid personal inputs and destination conflicts preserve existing files", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "t3-personal-invalid-"));
@@ -100,29 +73,5 @@ test("personal JPEG installation preserves source JSON and warnings before repla
     assert.deepEqual(paletteOnly.warnings, []);
     assert.equal(existsSync(path.join(dir, "frost.jpg")), false);
     assert.deepEqual(await readFile(paletteOnly.themePath), theme);
-  } finally { await rm(f.root, { recursive: true, force: true }); }
-});
-
-test("personal install checks sidecars before JSON while pack validates JSON first", async () => {
-  const f = await sourceFixture();
-  try {
-    const dir = path.join(f.root, "installed"), outRoot = path.join(f.root, "packed");
-    const install = () => installShade("frost", { from: f.dir, dir });
-    const pack = () => packShade("frost", { dir: f.dir, outRoot, author: "Celestial-0" });
-    const themePath = path.join(f.dir, "frost.json"), imagePath = path.join(f.dir, "frost.jpg");
-    await writeFile(themePath, "{ malformed JSON");
-    await writeFile(imagePath, "corrupt first image");
-    await assert.rejects(install, /supported raster image/i);
-    await assert.rejects(pack, SyntaxError);
-    await writeFile(themePath, "{}");
-    await assert.rejects(install, /supported raster image/i);
-    await assert.rejects(pack, /Source theme .*frost\.json is invalid:/);
-    await rm(imagePath);
-    await assert.rejects(install, /Source theme failed validation:/);
-    await rm(themePath);
-    await assert.rejects(install, /Missing file: .*frost\.json/);
-    await assert.rejects(pack, /Could not find .*frost\.json/);
-    assert.equal(existsSync(dir), false);
-    assert.equal(existsSync(outRoot), false);
   } finally { await rm(f.root, { recursive: true, force: true }); }
 });

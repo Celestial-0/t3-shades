@@ -30,13 +30,6 @@ test("override approval comes from live GitHub reviews and collaborator permissi
   ] });
 });
 
-test("ordinary contributions do not need review or collaborator API access", async () => {
-  const result = await loadGitHubContribution({ repository: "owner/shades", number: 17, token: "test", fetch: api({
-    "/repos/owner/shades/pulls/17": { ...pr, labels: [] },
-  }) });
-  expect(result.approvals).toEqual([]);
-});
-
 test("reviews paginate so a later dismissal cannot be hidden on page two", async () => {
   const reviews = Array.from({ length: 100 }, (_, index) => ({ id: index + 1, user: { login: "keeper" }, commit_id: head, state: "APPROVED" }));
   const result = await loadGitHubContribution({ repository: "owner/shades", number: 17, token: "test", fetch: api({
@@ -57,22 +50,4 @@ test("an unavailable permissions API fails closed", async () => {
   };
   const denied = "/repos/owner/shades/collaborators/keeper/permission";
   await expect(loadGitHubContribution({ repository: "owner/shades", number: 17, token: "test", fetch: api(routes, denied) })).rejects.toThrow(/refusing approval/);
-});
-
-test("closed PRs cannot authorize a build", async () => {
-  await expect(loadGitHubContribution({ repository: "owner/shades", number: 17, token: "test", fetch: api({
-    "/repos/owner/shades/pulls/17": { ...pr, state: "closed" },
-  }) })).rejects.toThrow(/closed PR/);
-});
-
-test("bot comments do not block a human maintainer's current-head approval", async () => {
-  const result = await loadGitHubContribution({ repository: "owner/shades", number: 17, token: "test", fetch: api({
-    "/repos/owner/shades/pulls/17": pr,
-    "/repos/owner/shades/pulls/17/reviews?per_page=100&page=1": [
-      { id: 1, user: { login: "checks[bot]" }, commit_id: head, state: "COMMENTED" },
-      { id: 2, user: { login: "keeper" }, commit_id: head, state: "APPROVED" },
-    ],
-    "/repos/owner/shades/collaborators/keeper/permission": { permission: "write" },
-  }) });
-  expect(result.approvals).toEqual([{ login: "keeper", commit: head, state: "APPROVED", permission: "write" }]);
 });

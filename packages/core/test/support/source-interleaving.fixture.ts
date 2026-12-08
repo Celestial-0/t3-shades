@@ -5,7 +5,6 @@ import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import sharp from "sharp";
 import { VALID_PNG_BYTES } from "./image-fixture.js";
 
 const { mock } = createRequire(import.meta.url)("bun:test");
@@ -16,7 +15,6 @@ const scenario = process.argv[2] ?? "theme";
 const hasImage = scenario !== "theme";
 const themeA = Buffer.from(JSON.stringify({ version: 1, name: "Minimal", appearance: "dark", colors: { accent: "oklch(0.5 0.1 250)" } }));
 const themeB = Buffer.from(JSON.stringify({ version: 1, name: "Minimal", appearance: "light", colors: { accent: "#ff6600", canvas: "#ffffff" } }));
-const imageB = scenario === "image" ? await sharp({ create: { width: 8, height: 9, channels: 3, background: "#ff6600" } }).png({ compressionLevel: 0 }).toBuffer() : null;
 const corruptImage = Buffer.from(VALID_PNG_BYTES);
 corruptImage.fill(0, 40, 55);
 const hash = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
@@ -27,11 +25,6 @@ mock.module(fileURLToPath(new URL("../../src/files.ts", import.meta.url)), () =>
   ...files,
   readBoundedFile: async (file: string, limit: number, containedRoot?: string) => {
     const target = path.join(directory, hasImage ? "background.png" : "theme.json");
-    if (!injected && file === target && scenario === "image") {
-      // Replacement between the size preflight and the accepted bounded read.
-      injected = true;
-      await writeFile(file, imageB!);
-    }
     const bytes = await readOriginal(file, limit, containedRoot);
     if (!injected && file === target) {
       injected = true;
@@ -61,7 +54,7 @@ try {
   assert.equal(entry.sha256.theme, hash(themeA));
   assert.equal(entry.swatches.base.accent, "oklch(0.5 0.1 250)");
   if (hasImage) {
-    const accepted = scenario === "image" ? imageB! : VALID_PNG_BYTES;
+    const accepted = VALID_PNG_BYTES;
     assert.equal(entry.backgroundSizeBytes, accepted.length);
     assert.equal(validation.results[0].backgroundSizeBytes, accepted.length);
     assert.equal(entry.sha256.background, hash(accepted));

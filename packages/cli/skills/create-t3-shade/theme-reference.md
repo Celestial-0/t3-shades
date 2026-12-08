@@ -101,9 +101,9 @@ Theme JSON is limited to 512 KiB. Images must contain valid decoded JPEG/PNG/Web
 
 ## CLI source and destination
 
-`install <id> --from <source-directory>` reads personal files directly, with no registry or publishing metadata. It validates the original bytes before passing them to the same destination transaction used for registry installation. This local workflow has no independently reviewed registry hash; registry installs retain their mandatory hash checks.
+`install <id> --from <source-directory> --dir <themes-directory> --dry-run` previews personal files directly, with no registry or publishing metadata. It validates the original bytes and describes destination changes without writing. This local workflow has no independently reviewed registry hash; registry installs retain their mandatory hash checks.
 
-`--from` cannot be mixed with explicit `--local`, `--repo` or `--branch`. Registry environment variables do not redirect this personal-file workflow. `--dir` selects the installation destination; otherwise precedence is `T3_THEMES_DIR`, `T3_USERDATA_DIR/themes`, then `~/.t3/userdata/themes`. Supply the same destination to dry-run and installation. For a detached check, use `--dir` with a new temporary directory.
+`--from` cannot be mixed with explicit `--local`, `--repo` or `--branch`. Registry environment variables do not redirect this personal-file workflow. `--dir` selects the installation destination; otherwise precedence is `T3_THEMES_DIR`, `T3_USERDATA_DIR/themes`, then `~/.t3/userdata/themes`. Preview first, review its reported changes and warnings, then run installation separately with the same source directory and `--dir` value. For a detached check, use `--dir` with a new temporary directory.
 
 Successful dry-runs write nothing. Differing JSON or stale/orphaned sidecars require an explicit overwrite choice. Installation preserves unrelated theme IDs and does not activate a theme. An incomplete transaction leaves a recovery journal; preserve its originals and resolve recovery before retrying.
 

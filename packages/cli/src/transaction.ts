@@ -2,11 +2,15 @@ import fs, { lstat, mkdir, open, readdir, rename, unlink } from "node:fs/promise
 import path from "node:path";
 import { assertSafeDirectory, MAX_BACKGROUND_BYTES, readBoundedFile, regularFileInfo } from "@t3-shades/core";
 import type { Stats } from "node:fs";
+import { CommandError } from "./errors.js";
+
+export type FileAction = "create" | "update" | "unchanged" | "remove";
 
 interface PreparedFileTransaction {
   readonly changed: boolean;
   readonly existingNames: readonly string[];
   readonly changedExistingNames: readonly string[];
+  readonly changes: readonly { readonly name: string; readonly action: FileAction }[];
   execute(): Promise<void>;
 }
 
@@ -14,7 +18,12 @@ async function refusePendingRecovery(directory: string): Promise<void> {
   let names: string[];
   try { names = await readdir(directory); } catch (err) { if ((err as NodeJS.ErrnoException).code === "ENOENT") return; throw err; }
   const pending = names.find((name) => name.startsWith(".t3-shades-recovery-"));
-  if (pending) throw new Error(`Pending recovery files at ${path.join(directory, pending)}. Inspect recovery.json and restore/preserve originals before retrying; no files were changed.`);
+  if (pending) {
+    const recoveryPath = path.join(directory, pending);
+    throw new CommandError("RECOVERY_REQUIRED", `Pending recovery files at ${recoveryPath}. Inspect recovery.json and restore/preserve originals before retrying; no files were changed.`, {
+      details: { path: directory, recoveryPath }, hint: "Inspect recovery.json and restore or preserve originals before retrying."
+    });
+  }
 }
 
 /** Own the selected bytes before the first await; callers retain only command policy. */
@@ -28,6 +37,7 @@ export async function prepareFileTransaction(directory: string, desired: Readonl
   const before = new Map<string, Stats | null>();
   const existingNames: string[] = [];
   const changedExistingNames: string[] = [];
+  const changes: { readonly name: string; readonly action: FileAction }[] = [];
   let changed = false;
   for (const [name, bytes] of entries) {
     const file = path.join(directory, name);
@@ -35,6 +45,9 @@ export async function prepareFileTransaction(directory: string, desired: Readonl
     const original = info ? await readBoundedFile(file, MAX_BACKGROUND_BYTES, directory) : null;
     before.set(name, info);
     const differs = original === null ? bytes !== null : bytes === null || !original.equals(bytes);
+    if (original !== null || bytes !== null) {
+      changes.push(Object.freeze({ name, action: original === null ? "create" : bytes === null ? "remove" : differs ? "update" : "unchanged" }));
+    }
     changed ||= differs;
     if (info) {
       existingNames.push(name);
@@ -46,6 +59,7 @@ export async function prepareFileTransaction(directory: string, desired: Readonl
     changed,
     existingNames: Object.freeze(existingNames),
     changedExistingNames: Object.freeze(changedExistingNames),
+    changes: Object.freeze(changes),
     // A failed attempt is consumed too: retry must prepare fresh observations.
     execute: () => execution ??= applyFileTransaction(directory, entries, before)
   });
@@ -67,12 +81,12 @@ async function applyFileTransaction(directory: string, entries: readonly [string
   await assertSafeDirectory(directory, true);
   await refusePendingRecovery(directory);
   for (const [name, info] of before) {
-    if (!sameFile(info, await regularFileInfo(path.join(directory, name)))) throw new Error(`Destination changed before writing: ${name}`);
+    if (!sameFile(info, await regularFileInfo(path.join(directory, name)))) throw new CommandError("LOCAL_CONFLICT", `Destination changed before writing: ${name}`, { details: { path: path.join(directory, name) } });
   }
   // One exclusive journal directory also serializes cooperating CLI processes.
   const transactionDir = path.join(directory, ".t3-shades-recovery-write");
   try { await mkdir(transactionDir); } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === "EEXIST") throw new Error(`Concurrent write or pending recovery at ${transactionDir}; no files were changed.`);
+    if ((err as NodeJS.ErrnoException).code === "EEXIST") throw new CommandError("RECOVERY_REQUIRED", `Concurrent write or pending recovery at ${transactionDir}; no files were changed.`, { details: { path: directory, recoveryPath: transactionDir } });
     throw err;
   }
   const backups = new Map<string, string>();
@@ -84,7 +98,7 @@ async function applyFileTransaction(directory: string, entries: readonly [string
     for (const [i, [, bytes]] of entries.entries()) if (bytes) await writeExclusive(path.join(transactionDir, `${i}.new`), bytes);
     // Recheck after staging, before touching originals.
     for (const [name, info] of before) {
-      if (!sameFile(info, await regularFileInfo(path.join(directory, name)))) throw new Error(`Destination changed while staging: ${name}`);
+      if (!sameFile(info, await regularFileInfo(path.join(directory, name)))) throw new CommandError("LOCAL_CONFLICT", `Destination changed while staging: ${name}`, { details: { path: path.join(directory, name) } });
     }
     mutationsStarted = true;
     for (const [i, [name]] of entries.entries()) {
@@ -115,11 +129,23 @@ async function applyFileTransaction(directory: string, entries: readonly [string
         try { await fs.link(backup, path.join(directory, name)); await unlink(backup); } catch { recovered = false; }
       }
     }
-    if (recovered) await fs.rm(transactionDir, { recursive: true, force: true });
-    throw new Error(`${(err as Error).message}${recovered ? "; originals preserved." : `; recovery files retained at ${transactionDir}. Restore originals using recovery.json before retrying.`}`);
+    let cleanupError: unknown;
+    if (recovered) {
+      try { await fs.rm(transactionDir, { recursive: true, force: true }); }
+      catch (cause) { cleanupError = cause; recovered = false; }
+    }
+    const message = `${(err as Error).message}${recovered ? "; originals preserved." : `; recovery files retained at ${transactionDir}. Restore originals using recovery.json before retrying.${cleanupError ? ` Cleanup also failed: ${(cleanupError as Error).message}` : ""}`}`;
+    const code = recovered ? (err instanceof CommandError ? err.code : "TRANSACTION_FAILED") : "RECOVERY_REQUIRED";
+    throw new CommandError(code, message, {
+      effect: recovered ? (mutationsStarted ? "rolled-back" : "none") : "recovery-required",
+      details: { ...(err instanceof CommandError ? err.details : {}), path: directory, ...(recovered ? {} : { recoveryPath: transactionDir }), ...(cleanupError ? { cleanupError: String(cleanupError) } : {}) },
+      hint: recovered ? undefined : "Inspect recovery.json and restore/preserve originals before retrying.", cause: err
+    });
   }
   // Publication succeeded. A cleanup failure must not trigger rollback after originals were removed.
-  try { await fs.rm(transactionDir, { recursive: true, force: true }); } catch {
-    throw new Error(`Files installed; backup cleanup failed. Recovery files retained at ${transactionDir}.`);
+  try { await fs.rm(transactionDir, { recursive: true, force: true }); } catch (cause) {
+    throw new CommandError("CLEANUP_FAILED", `Files installed; backup cleanup failed. Recovery files retained at ${transactionDir}.`, {
+      effect: "published", details: { path: directory, recoveryPath: transactionDir, cleanupError: String(cause) }, cause
+    });
   }
 }

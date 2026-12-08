@@ -23,7 +23,7 @@ export function AuthorName({
         ? tokens.map((token, index) => (
             <span
               key={index}
-              className="text-[color:var(--shiki-light)] dark:text-[color:var(--shiki-dark)]"
+              className="text-(--shiki-light) dark:text-(--shiki-dark)"
               style={
                 {
                   "--shiki-light": token.light,

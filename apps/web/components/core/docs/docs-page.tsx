@@ -61,7 +61,7 @@ export function DocsPage({
   children: ReactNode
 }) {
   return (
-    <div className="mx-auto grid max-w-6xl min-w-0 gap-8 sm:gap-10 lg:grid-cols-[minmax(0,1fr)_14rem] lg:gap-x-12">
+    <div className="mx-auto grid max-w-6xl min-w-0 gap-8 sm:gap-10 lg:grid-cols-[minmax(0,1fr)_--spacing(56)] lg:gap-x-12">
       <div className="min-w-0 lg:col-start-1 lg:row-start-1">{header}</div>
       <DocsTOC toc={toc} />
       <article

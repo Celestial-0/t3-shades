@@ -2,6 +2,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { MAX_THEME_BYTES, readBoundedFile } from "@t3-shades/core";
 import { prepareFileTransaction } from "../transaction.js";
+import { CommandError } from "../errors.js";
 
 const bundledSkills = {
   "create-t3-shade": ["SKILL.md", "theme-reference.md"],
@@ -12,7 +13,7 @@ export type SkillName = keyof typeof bundledSkills;
 
 export function resolveSkillName(name = "create-t3-shade"): SkillName {
   if (name !== "create-t3-shade" && name !== "contribute-t3-shade") {
-    throw new Error(`Unknown skill "${name}". Choose create-t3-shade or contribute-t3-shade.`);
+    throw new CommandError("USAGE", `Unknown skill "${name}". Choose create-t3-shade or contribute-t3-shade.`, { hint: "Choose create-t3-shade or contribute-t3-shade." });
   }
   return name;
 }
@@ -37,7 +38,7 @@ export async function installSkill(name: string, opts?: { dir?: string; force?: 
   const directory = path.resolve(opts?.dir ?? ".agents/skills", skillName);
   const operation = await prepareFileTransaction(directory, await readSkillFiles(skillName));
   if (operation.changedExistingNames.length && !opts?.force) {
-    throw new Error(`Skill files in ${directory} have local differences. Preserve your edits before using --force.`);
+    throw new CommandError("LOCAL_CONFLICT", `Skill files in ${directory} have local differences. Preserve your edits before using --force.`, { details: { path: directory, skill: skillName }, hint: "Preserve your edits or explicitly review the operation with --force." });
   }
   const result = { name: skillName, directory };
   if (opts?.dryRun) return { ...result, status: "dry-run" };

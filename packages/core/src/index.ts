@@ -5,5 +5,6 @@ export * from "./validation/css.js";
 export * from "./validation/validate.js";
 export * from "./registry/registry.js";
 export * from "./registry/registry-schema.js";
+export { SourceValidationError } from "./sources/registry.js";
 export * from "./files.js";
 export * from "./validation/image.js";

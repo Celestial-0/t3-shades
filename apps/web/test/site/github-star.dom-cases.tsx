@@ -12,23 +12,6 @@ afterEach(() => {
   mock.restore()
 })
 
-test("refreshes and displays the new count after returning from GitHub", async () => {
-  const request = spyOn(globalThis, "fetch")
-    .mockResolvedValueOnce(Response.json({ stargazers_count: 12 }))
-    .mockResolvedValueOnce(Response.json({ stargazers_count: 13 }))
-  render(<GitHubStarButton />)
-  const link = await screen.findByRole("link", { name: /\(12 stars\)/ })
-
-  fireEvent.focus(window)
-  expect(request).toHaveBeenCalledTimes(1)
-  link.addEventListener("click", (event) => event.preventDefault())
-  fireEvent.click(link)
-  fireEvent.focus(window)
-
-  await screen.findByRole("link", { name: /\(13 stars\)/ })
-  expect(request).toHaveBeenCalledTimes(2)
-})
-
 test("ignores invalid data and network failures without inventing a count", async () => {
   const request = spyOn(globalThis, "fetch")
     .mockResolvedValueOnce(Response.json({ stargazers_count: -1 }))

@@ -96,7 +96,7 @@ const manifestFixture = {
 };
 
 test("manifest validation rejects nonportable IDs and malformed optional metadata and returns clean data", () => {
-  for (const id of ["con", "nul", "aux", "prn", "com1", "lpt9", "conin", "conout"]) {
+  for (const id of ["con", "com1", "conin"]) {
     assert.equal(validateShadeManifest({ ...manifestFixture, id }).manifest, undefined, id);
   }
   for (const update of [

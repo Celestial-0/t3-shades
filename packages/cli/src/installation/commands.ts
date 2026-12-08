@@ -16,11 +16,17 @@ import {
 import { fetchBytes } from "../download.js";
 import { resolveThemesDir } from "../paths.js";
 import { readPersonalSidecar } from "../personal-sidecar.js";
-import { findShade, type SourceOptions } from "../registry/commands.js";
-import { prepareFileTransaction } from "../transaction.js";
+import { findShade, sourceContext, type SourceOptions } from "../registry/commands.js";
+import { prepareFileTransaction, type FileAction } from "../transaction.js";
+import { CommandError, parseJson } from "../errors.js";
 
 function sha256Hex(buffer: Uint8Array): string {
   return createHash("sha256").update(buffer).digest("hex");
+}
+
+export interface InstallChange {
+  readonly path: string;
+  readonly action: FileAction;
 }
 
 export interface InstallResult {
@@ -30,7 +36,9 @@ export interface InstallResult {
   themesDir: string;
   themePath: string;
   backgroundPath: string | null;
+  changes: readonly InstallChange[];
   warnings?: ValidationIssue[];
+  source?: ReturnType<typeof sourceContext>;
 }
 
 interface InstallOptions {
@@ -47,19 +55,19 @@ export async function installShade(
   opts?: SourceOptions & InstallOptions
 ): Promise<InstallResult> {
   if (!SHADE_ID_REGEX.test(id) || isReservedShadeId(id)) {
-    throw new Error(`Invalid or reserved shade id "${id}".`);
+    throw new CommandError("USAGE", `Invalid or reserved shade id "${id}".`);
   }
 
-  if (opts?.verify === false) throw new Error("SHA-256 verification is mandatory; --no-verify is not supported.");
+  if (opts?.verify === false) throw new CommandError("USAGE", "SHA-256 verification is mandatory; --no-verify is not supported.");
   if (opts?.from !== undefined) {
-    if (!opts.from.trim()) throw new Error("--from requires a source directory.");
+    if (!opts.from.trim()) throw new CommandError("USAGE", "--from requires a source directory.");
     if (opts.local || opts.repoRoot !== undefined || opts.repository !== undefined || opts.branch !== undefined || opts.registryUrl !== undefined) {
-      throw new Error("--from cannot be combined with registry source options (--local, --repo or --branch).");
+      throw new CommandError("USAGE", "--from cannot be combined with registry source options (--local, --repo or --branch).");
     }
     return installPersonalTheme(id, opts.from, opts);
   }
 
-  const { entry, localRoot, repository, branch } = await findShade(id, opts);
+  const { entry, localRoot, repository, branch, source } = await findShade(id, opts);
   const { themeUrl, backgroundUrl } = buildRawAssetUrls(entry, repository, branch);
 
   const themeBytes = localRoot
@@ -69,23 +77,20 @@ export async function installShade(
   {
     const actualHash = sha256Hex(themeBytes);
     if (actualHash !== entry.sha256.theme) {
-      throw new Error(`SHA-256 mismatch for ${entry.files.theme} (expected ${entry.sha256.theme}, got ${actualHash}).`);
+      throw new CommandError("INTEGRITY_MISMATCH", `SHA-256 mismatch for ${entry.files.theme} (expected ${entry.sha256.theme}, got ${actualHash}).`, { details: { id, path: localRoot ? path.join(localRoot, entry.files.theme) : undefined, url: localRoot ? undefined : themeUrl, expected: entry.sha256.theme, actual: actualHash } });
     }
   }
 
-  let parsedTheme: unknown;
-  try {
-    parsedTheme = JSON.parse(themeBytes.toString("utf8"));
-  } catch (err) {
-    throw new Error(`Downloaded theme.json for "${id}" is not valid JSON: ${(err as Error).message}`);
-  }
+  const parsedTheme = parseJson(themeBytes.toString("utf8"), localRoot ? { path: path.join(localRoot, entry.files.theme) } : { url: themeUrl });
 
   const themeCheck = validateThemeFile(parsedTheme, {
     expectsBackgroundImage: Boolean(entry.backgroundFile)
   });
   const errors = themeCheck.issues.filter((i) => i.severity === "error");
   if (errors.length > 0) {
-    throw new Error(`Downloaded theme.json failed validation: ${errors.map((e) => e.message).join("; ")}`);
+    throw new CommandError("VALIDATION_FAILED", `Downloaded theme.json failed validation: ${errors.map((e) => e.message).join("; ")}`, {
+      details: { id, ...(localRoot ? { path: path.join(localRoot, entry.files.theme) } : { url: themeUrl }), issues: themeCheck.issues }
+    });
   }
 
   let backgroundBytes: Buffer | null = null;
@@ -99,13 +104,12 @@ export async function installShade(
     {
       const actualBgHash = sha256Hex(backgroundBytes);
       if (actualBgHash !== entry.sha256.background) {
-        throw new Error(
-          `SHA-256 mismatch for ${entry.files.background} (expected ${entry.sha256.background}, got ${actualBgHash}).`
-        );
+        throw new CommandError("INTEGRITY_MISMATCH", `SHA-256 mismatch for ${entry.files.background} (expected ${entry.sha256.background}, got ${actualBgHash}).`, { details: { id, path: localRoot ? path.join(localRoot, entry.files.background) : undefined, url: localRoot ? undefined : backgroundUrl, expected: entry.sha256.background, actual: actualBgHash } });
       }
     }
-    if (backgroundBytes.length !== entry.backgroundSizeBytes) throw new Error("Background size differs from registry.");
-    await validateBackgroundImage(backgroundBytes, entry.backgroundFile);
+    if (backgroundBytes.length !== entry.backgroundSizeBytes) throw new CommandError("INTEGRITY_MISMATCH", "Background size differs from registry.", { details: { id, path: localRoot ? path.join(localRoot, entry.files.background!) : undefined, url: localRoot ? undefined : backgroundUrl, expectedBytes: entry.backgroundSizeBytes, actualBytes: backgroundBytes.length } });
+    try { await validateBackgroundImage(backgroundBytes, entry.backgroundFile); }
+    catch (cause) { throw new CommandError("VALIDATION_FAILED", (cause as Error).message, { details: { id, path: localRoot ? path.join(localRoot, entry.files.background!) : undefined, url: localRoot ? undefined : backgroundUrl }, cause }); }
 
     const rawExt = path.extname(entry.backgroundFile).toLowerCase();
     targetBgExt = rawExt === ".jpeg" ? ".jpg" : rawExt;
@@ -117,19 +121,21 @@ export async function installShade(
       (theme.appearance === "dark" || Boolean(theme.variants?.dark)) !== entry.supportsDarkVariant ||
       (theme.css?.length ?? 0) !== entry.cssLength || themeCheck.isAnimated !== entry.isAnimated ||
       Object.keys(theme.colors).length !== entry.colorRoleCount || JSON.stringify(extractSwatches(theme)) !== JSON.stringify(entry.swatches)) {
-    throw new Error("Downloaded theme metadata/capabilities differ from registry; rebuild or refresh the registry.");
+    throw new CommandError("INTEGRITY_MISMATCH", "Downloaded theme metadata/capabilities differ from registry; rebuild or refresh the registry.", { details: { id, path: localRoot ? path.join(localRoot, entry.files.theme) : undefined, url: localRoot ? undefined : themeUrl } });
   }
 
-  return installFiles(id, entry.name, themeBytes, backgroundBytes, targetBgExt, opts);
+  const result = await installFiles(id, entry.name, themeBytes, backgroundBytes, targetBgExt, opts);
+  return { ...result, source: sourceContext(source), warnings: themeCheck.issues.filter((issue) => issue.severity === "warning") };
 }
 
 async function installPersonalTheme(id: string, source: string, opts: InstallOptions): Promise<InstallResult> {
   const sourceDir = path.resolve(source);
-  const themeBytes = await readBoundedFile(path.join(sourceDir, `${id}.json`), MAX_THEME_BYTES, sourceDir);
+  const themePath = path.join(sourceDir, `${id}.json`);
+  const themeBytes = await readBoundedFile(themePath, MAX_THEME_BYTES, sourceDir);
   const sidecar = await readPersonalSidecar(sourceDir, id, "installing");
-  const check = validateThemeFile(JSON.parse(themeBytes.toString("utf8")) as unknown, { expectsBackgroundImage: sidecar !== null });
+  const check = validateThemeFile(parseJson(themeBytes.toString("utf8"), { path: themePath }), { expectsBackgroundImage: sidecar !== null });
   const errors = check.issues.filter((issue) => issue.severity === "error");
-  if (!check.theme || errors.length) throw new Error(`Source theme failed validation: ${errors.map((issue) => issue.message).join("; ")}`);
+  if (!check.theme || errors.length) throw new CommandError("VALIDATION_FAILED", `Source theme failed validation: ${errors.map((issue) => issue.message).join("; ")}`, { details: { path: themePath, issues: check.issues } });
   const result = await installFiles(id, check.theme.name, themeBytes, sidecar?.bytes ?? null, sidecar?.extension ?? null, opts);
   return { ...result, warnings: check.issues.filter((issue) => issue.severity === "warning") };
 }
@@ -143,8 +149,12 @@ async function installFiles(id: string, name: string, themeBytes: Buffer, backgr
   desired.set(`${id}.json`, themeBytes);
   if (backgroundPath && backgroundBytes) desired.set(path.basename(backgroundPath), backgroundBytes);
   const operation = await prepareFileTransaction(themesDir, desired);
+  const changes = Object.freeze(operation.changes.map(({ name, action }) => Object.freeze({ path: path.join(themesDir, name), action })));
   const conflict = operation.changedExistingNames[0];
-  if (conflict && !opts?.force) throw new Error(`File ${path.join(themesDir, conflict)} has local differences. Re-run with --force to overwrite or remove it.`);
+  if (conflict && !opts?.force) throw new CommandError("LOCAL_CONFLICT", `File ${path.join(themesDir, conflict)} has local differences. Re-run with --force to overwrite or remove it.`, {
+    details: { path: path.join(themesDir, conflict), id, changes, conflictingPaths: Object.freeze(operation.changedExistingNames.map((name) => path.join(themesDir, name))) },
+    hint: "Preserve the existing file or explicitly review the operation with --force."
+  });
 
   if (opts?.dryRun) {
     return {
@@ -153,11 +163,12 @@ async function installFiles(id: string, name: string, themeBytes: Buffer, backgr
       status: "dry-run",
       themesDir,
       themePath,
-      backgroundPath
+      backgroundPath,
+      changes
     };
   }
 
-  if (!operation.changed) return { id, name, status: "up-to-date", themesDir, themePath, backgroundPath };
+  if (!operation.changed) return { id, name, status: "up-to-date", themesDir, themePath, backgroundPath, changes };
   await operation.execute();
 
   return {
@@ -166,7 +177,8 @@ async function installFiles(id: string, name: string, themeBytes: Buffer, backgr
     status: operation.existingNames.length ? "updated" : "installed",
     themesDir,
     themePath,
-    backgroundPath
+    backgroundPath,
+    changes
   };
 }
 
@@ -175,7 +187,7 @@ export async function uninstallShade(
   opts?: { dir?: string; dryRun?: boolean }
 ): Promise<{ id: string; themesDir: string; removed: string[] }> {
   if (!SHADE_ID_REGEX.test(id) || isReservedShadeId(id)) {
-    throw new Error(`Invalid or reserved shade id "${id}".`);
+    throw new CommandError("USAGE", `Invalid or reserved shade id "${id}".`);
   }
 
   const themesDir = resolveThemesDir(opts?.dir);

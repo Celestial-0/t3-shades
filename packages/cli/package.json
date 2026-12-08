@@ -1,6 +1,6 @@
 {
   "name": "t3-shades",
-  "version": "0.0.4",
+  "version": "0.0.5",
   "description": "Install, pack, and validate community themes (Shades) for T3 Code.",
   "license": "MIT",
   "repository": {
@@ -33,7 +33,7 @@
   "scripts": {
     "prepack": "bun run build",
     "build": "bun run clean:dist && bun --bun tsc -p tsconfig.json",
-    "test": "bun --bun tsc -p tsconfig.test.json --noEmit && bun test test",
+    "test": "bun --bun tsc -p tsconfig.test.json --noEmit && bun test ./test",
     "clean": "bun -e \"import { rmSync } from 'node:fs'; for (const dir of ['dist', 'dist-test']) rmSync(dir, { recursive: true, force: true });\"",
     "clean:dist": "bun -e \"import { rmSync } from 'node:fs'; rmSync('dist', { recursive: true, force: true });\""
   },

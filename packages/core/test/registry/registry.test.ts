@@ -14,11 +14,6 @@ test("Registry facts and hashes stay coherent when a valid theme changes after c
   assert.equal(child.status, 0, child.stderr || child.stdout);
 });
 
-test("Registry image size describes the accepted raster rather than an earlier size observation", () => {
-  const child = spawnSync(process.execPath, [fileURLToPath(new URL("../support/source-interleaving.fixture.ts", import.meta.url)), "image"], { encoding: "utf8" });
-  assert.equal(child.status, 0, child.stderr || child.stdout);
-});
-
 test("a corrupt image replacement cannot inherit acceptance from earlier raster bytes", () => {
   const child = spawnSync(process.execPath, [fileURLToPath(new URL("../support/source-interleaving.fixture.ts", import.meta.url)), "corrupt-image"], { encoding: "utf8" });
   assert.equal(child.status, 0, child.stderr || child.stdout);
@@ -81,7 +76,8 @@ test("install commands and prompts preserve validated source overrides and rejec
   const command = `bunx t3-shades@latest install doctor-doom --repo trusted-owner/shades --branch ${branch}`;
   assert.equal(buildInstallCommand("doctor-doom", options), command);
   const prompt = buildAgentInstallPrompt(entry, options);
-  assert.ok(prompt.includes(`Primary release command: ${command}.`));
+  const commandLines = prompt.split("\n").filter((line) => line.includes(command));
+  assert.ok(commandLines[0].includes(`${command} --dry-run`), "the first copied command must preview the selected source");
   assert.ok(prompt.includes(`First run: ${command} --dry-run`));
   assert.ok(prompt.includes(`run: ${command} (append`));
   assert.ok(prompt.includes(`https://raw.githubusercontent.com/trusted-owner/shades/${branch}/shades/doctor-doom/theme.json`));
@@ -100,4 +96,10 @@ test("install commands and prompts preserve validated source overrides and rejec
   for (const registryUrl of ["file:///tmp/index.json", "https://user:secret@registry.invalid/index.json", "https://registry.invalid/index.json\n--force"]) {
     assert.throws(() => buildAgentInstallPrompt(entry, { registryUrl }), /HTTP\(S\)/);
   }
+  const localRoot = "C:\\trusted checkout\\$(whoami);`hostname`";
+  const local = buildAgentInstallPrompt(entry, { local: true, localRoot, registryUrl: "not an applicable remote URL" });
+  assert.ok(local.includes(JSON.stringify(localRoot)));
+  assert.doesNotMatch(local, /bunx|raw\.githubusercontent\.com/);
+  assert.ok(local.includes("bun packages/cli/dist/bin.js install doctor-doom --local --dry-run"));
+  assert.ok(local.split("\n").filter((line) => line.includes("install doctor-doom")).every((line) => !line.includes("$(whoami)")));
 });

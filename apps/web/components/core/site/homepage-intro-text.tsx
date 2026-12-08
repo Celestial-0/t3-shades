@@ -27,8 +27,8 @@ export function HomepageIntroText({
     let timer = 0
     let morph: TextMorph | undefined
     const restore = () => {
-      fallback.style.opacity = ""
-      overlay.style.visibility = "hidden"
+      fallback.classList.remove("opacity-0")
+      overlay.classList.replace("visible", "invisible")
     }
     const stop = () => {
       cancelled = true
@@ -46,8 +46,8 @@ export function HomepageIntroText({
         ease: "cubic-bezier(0.16, 1, 0.3, 1)",
         plugins: [words(), blur({ amount: "0.08em", rise: "0.15em" })],
         onAnimationStart: () => {
-          overlay.style.visibility = "visible"
-          fallback.style.opacity = "0"
+          overlay.classList.replace("invisible", "visible")
+          fallback.classList.add("opacity-0")
         },
         onAnimationComplete: restore,
       })

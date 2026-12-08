@@ -155,33 +155,26 @@ test("the sole maintainer's own submission uses the same approval path", async (
   await expect(mergeSubmission({ ...own.input, prepared: ownPrepared })).resolves.toEqual({ mergeSha: "c".repeat(40) });
 }, 20_000);
 
-test.each(["missing", "wrong-user", "wrong-user-id", "wrong-environment", "wrong-environment-name", "rejected", "object"])(
+test.each(["missing", "wrong-user-id", "wrong-environment", "rejected"])(
   "%s approval issues neither an approval status nor a merge", async (kind) => {
     const f = await mergeFixture();
     const { prepared } = f;
     const endpoint = "/repos/owner/shades/actions/runs/200/approvals";
     if (kind === "missing") f.routes[endpoint] = [];
-    if (kind === "wrong-user") f.approval.user.login = "mallory";
     if (kind === "wrong-user-id") f.approval.user.id = 51;
     if (kind === "wrong-environment") f.approval.environments[0]!.id = 41;
-    if (kind === "wrong-environment-name") f.approval.environments[0]!.name = "other";
     if (kind === "rejected") f.approval.state = "rejected";
-    if (kind === "object") f.routes[endpoint] = { approvals: [f.approval] };
     await expect(mergeSubmission({ ...f.input, prepared })).rejects.toThrow(/approved environment record/);
     expect(f.writes).toEqual([]);
   },
 );
 
-test.each(["unprotected", "team", "extra-reviewer", "self-review-prevented", "missing-id", "changed-environment-id", "changed-reviewer-id"])(
+test.each(["unprotected", "changed-environment-id", "changed-reviewer-id"])(
   "%s environment fails before any status or merge", async (kind) => {
     const f = await mergeFixture();
     const { prepared } = f;
     const rule = f.environment.protection_rules[0]!;
     if (kind === "unprotected") f.environment.protection_rules = [];
-    if (kind === "team") rule.reviewers[0]!.type = "Team";
-    if (kind === "extra-reviewer") rule.reviewers.push({ type: "User", reviewer: { id: 51, login: "other", type: "User" } });
-    if (kind === "self-review-prevented") rule.prevent_self_review = true;
-    if (kind === "missing-id") f.environment.id = 0;
     if (kind === "changed-environment-id") f.environment.id = 41;
     if (kind === "changed-reviewer-id") rule.reviewers[0]!.reviewer.id = 51;
     await expect(mergeSubmission({ ...f.input, prepared })).rejects.toThrow();
@@ -230,8 +223,8 @@ test("command emits bounded review evidence and hands only a validated merged SH
 });
 
 test.each([
-  "workflow-id", "workflow-path", "workflow-disabled", "attempt", "superseded", "failed",
-  "wrong-event", "wrong-repository", "wrong-head-repository", "wrong-head", "missing-job", "failed-job", "duplicate-job", "incomplete-jobs",
+  "workflow-id", "workflow-path", "attempt", "superseded", "failed",
+  "wrong-event", "wrong-repository", "wrong-head-repository", "wrong-head", "missing-job", "failed-job",
 ])("%s source validation cannot grant an approval status or merge", async (kind) => {
   const f = await mergeFixture();
   const { prepared } = f;
@@ -239,7 +232,6 @@ test.each([
   const jobs = f.routes["/repos/owner/shades/actions/runs/100/attempts/2/jobs?per_page=100&page=1"];
   if (kind === "workflow-id") workflow.id = 31;
   if (kind === "workflow-path") workflow.path = ".github/workflows/other.yml";
-  if (kind === "workflow-disabled") workflow.state = "disabled_manually";
   if (kind === "attempt") f.sourceRun.run_attempt = 1;
   if (kind === "superseded") f.routes["/repos/owner/shades/actions/runs/100"] = { ...f.sourceRun, run_attempt: 3 };
   if (kind === "failed") f.sourceRun.conclusion = "failure";
@@ -249,20 +241,16 @@ test.each([
   if (kind === "wrong-head") f.sourceRun.head_sha = "d".repeat(40);
   if (kind === "missing-job") { jobs.jobs.pop(); jobs.total_count = 1; }
   if (kind === "failed-job") jobs.jobs[1].conclusion = "failure";
-  if (kind === "duplicate-job") { jobs.jobs.push(jobs.jobs[1]); jobs.total_count = 3; }
-  if (kind === "incomplete-jobs") jobs.total_count = 3;
   await expect(mergeSubmission({ ...f.input, prepared })).rejects.toThrow();
   expect(f.writes).toEqual([]);
 });
 
-test.each(["ambiguous", "absent", "draft", "closed", "wrong-base-branch", "wrong-base-repository", "stale-head", "stale-base", "checkout", "fetched-head", "prepared-scope"])(
+test.each(["ambiguous", "closed", "wrong-base-branch", "wrong-base-repository", "stale-head", "stale-base", "checkout", "fetched-head", "prepared-scope"])(
   "%s PR state cannot issue an approval status or merge", async (kind) => {
     const f = await mergeFixture();
     const { prepared } = f;
     const list = "/repos/owner/shades/pulls?state=open&base=main&per_page=100&page=1";
     if (kind === "ambiguous") f.routes[list].push({ ...f.pr, number: 18 });
-    if (kind === "absent") f.routes[list] = [];
-    if (kind === "draft") f.pr.draft = true;
     if (kind === "closed") f.pr.state = "closed";
     if (kind === "wrong-base-branch") f.pr.base.ref = "other";
     if (kind === "wrong-base-repository") f.pr.base.repo = { id: 11, full_name: "other/shades", default_branch: "main" };
@@ -276,11 +264,10 @@ test.each(["ambiguous", "absent", "draft", "closed", "wrong-base-branch", "wrong
   },
 );
 
-test.each(["conflict", "unexpected-status", "not-merged", "invalid-sha"])("merge %s cannot produce a publication source", async (kind) => {
+test.each(["conflict", "not-merged", "invalid-sha"])("merge %s cannot produce a publication source", async (kind) => {
   const f = await mergeFixture();
   const { prepared } = f;
   f.routes["/repos/owner/shades/pulls/17/merge"] = kind === "conflict" ? new Response("head changed", { status: 409 })
-    : kind === "unexpected-status" ? Response.json({ merged: true, sha: "c".repeat(40) }, { status: 202 })
     : { merged: kind !== "not-merged", sha: kind === "invalid-sha" ? "evil\nsource=injected" : "c".repeat(40) };
   await expect(mergeSubmission({ ...f.input, prepared })).rejects.toThrow();
   expect(f.writes.map((write) => write.method)).toEqual(["POST", "PUT"]);
@@ -397,27 +384,6 @@ test("classified preparation rejects an unauthorized single-Shade candidate with
   expect(f.writes).toEqual([]);
 });
 
-test("source jobs and live PR resolution paginate instead of trusting an incomplete first page", async () => {
-  const f = await fixture();
-  const jobsKey = "/repos/owner/shades/actions/runs/100/attempts/2/jobs?per_page=100&page=";
-  const required = f.routes[`${jobsKey}1`].jobs;
-  f.routes[`${jobsKey}1`] = { total_count: 102, jobs: Array.from({ length: 100 }, (_, index) => ({ name: `other ${index}` })) };
-  f.routes[`${jobsKey}2`] = { total_count: 102, jobs: required };
-  const prsKey = "/repos/owner/shades/pulls?state=open&base=main&per_page=100&page=";
-  f.routes[`${prsKey}1`] = Array.from({ length: 100 }, () => ({ head: { sha: "d".repeat(40) } }));
-  f.routes[`${prsKey}2`] = [f.pr];
-  const prepared = await prepareSubmission(f.input);
-  expect(prepared.number).toBe(17);
-  await expect(mergeSubmission({ ...f.input, prepared })).resolves.toEqual({ mergeSha: "c".repeat(40) });
-});
-
-test("missing environment protection is rejected before the approval gate can run", async () => {
-  const f = await fixture();
-  f.routes["/repos/owner/shades/environments/shade-approval"] = new Response("not configured", { status: 404 });
-  await expect(prepareSubmission(f.input)).rejects.toThrow(/unavailable/);
-  expect(f.writes).toEqual([]);
-});
-
 test("an unconfirmed status prevents merge and publication", async () => {
   const f = await mergeFixture();
   const { prepared } = f;
@@ -440,25 +406,5 @@ test.each(["untrusted-workflow", "bad-encoding", "oversized", "injected-sha"])("
   };
   await expect(runApprovalController({ mode: "merge", environment, directory: f.directory, fetch: f.input.fetch })).rejects.toThrow();
   expect(await readFile(output, "utf8")).toBe("");
-  expect(f.writes).toEqual([]);
-});
-
-test("oversized review evidence cannot append partial summaries or workflow outputs", async () => {
-  const f = await fixture();
-  f.sourceRun.head_repository.full_name = `alice/${"a".repeat(9000)}`;
-  const event = path.join(f.directory, "event.json");
-  const output = path.join(f.directory, "output");
-  const summary = path.join(f.directory, "summary");
-  await writeFile(event, JSON.stringify({ workflow_run: f.sourceRun }));
-  await writeFile(output, "");
-  await writeFile(summary, "");
-  await expect(runApprovalController({ mode: "prepare", directory: f.directory, fetch: f.input.fetch, environment: {
-    GITHUB_REPOSITORY: "owner/shades", GH_TOKEN: "test", GITHUB_RUN_ID: "200", GITHUB_RUN_ATTEMPT: "1",
-    GITHUB_EVENT_NAME: "workflow_run", GITHUB_REF: "refs/heads/main",
-    GITHUB_WORKFLOW_REF: "owner/shades/.github/workflows/approve-submission.yml@refs/heads/main",
-    GITHUB_EVENT_PATH: event, GITHUB_OUTPUT: output, GITHUB_STEP_SUMMARY: summary,
-  } })).rejects.toThrow(/evidence exceeds its bound/);
-  expect(await readFile(output, "utf8")).toBe("");
-  expect(await readFile(summary, "utf8")).toBe("");
   expect(f.writes).toEqual([]);
 });

@@ -2,17 +2,12 @@ import { mock } from "bun:test";
 import fs, { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { createFilesystemSnapshot } from "./filesystem-snapshot";
 
 // Isolated process: schedule real source edits without leaking Bun's module mocks.
 const originalReadFile = fs.readFile;
 const filesystemBytes = createFilesystemSnapshot(originalReadFile);
-const files = await import("../../../packages/core/src/files");
-const originalReadBoundedFile = files.readBoundedFile;
 const root = await mkdtemp(path.join(tmpdir(), "t3-verification-freshness-"));
-const scenario = process.argv[2] ?? "manifest-bytes";
-let armed = false;
 let injected = false;
 let before: Record<string, string> | undefined;
 
@@ -32,29 +27,14 @@ mock.module("node:fs/promises", () => ({
   ...fs,
   default: fs,
   readFile: (async (...args: Parameters<typeof readFile>) => {
-    if (path.resolve(String(args[0])) === path.join(root, "apps/web/out/marketplace/registry.json")) {
-      armed = true;
-      if (scenario === "manifest-bytes" && !injected) {
-        injected = true;
-        const manifest = path.join(root, "shades/minimal/shade.json");
-        await writeFile(manifest, Buffer.concat([await originalReadFile(manifest), Buffer.from("\n")]));
-        before = await filesystemBytes(root);
-      }
+    if (!injected && path.resolve(String(args[0])) === path.join(root, "apps/web/out/marketplace/registry.json")) {
+      injected = true;
+      const manifest = path.join(root, "shades/minimal/shade.json");
+      await writeFile(manifest, Buffer.concat([await originalReadFile(manifest), Buffer.from("\n")]));
+      before = await filesystemBytes(root);
     }
     return originalReadFile(...args);
   }) as typeof readFile,
-}));
-mock.module(fileURLToPath(new URL("../../../packages/core/src/files.ts", import.meta.url)), () => ({
-  ...files,
-  readBoundedFile: async (file: string, limit: number, containedRoot?: string) => {
-    const bytes = await originalReadBoundedFile(file, limit, containedRoot);
-    if (scenario === "membership" && armed && !injected && file === path.join(root, "shades/minimal/theme.json")) {
-      injected = true;
-      await sourceShade("new-shade");
-      before = await filesystemBytes(root);
-    }
-    return bytes;
-  },
 }));
 
 try {

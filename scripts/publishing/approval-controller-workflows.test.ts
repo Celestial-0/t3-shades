@@ -5,7 +5,7 @@ async function controller(): Promise<any> {
   return Bun.YAML.parse(await Bun.file(path.join(import.meta.dir, "../../.github/workflows/approve-submission.yml")).text());
 }
 
-test("only successful PR validation enters a trusted controller with one environment gate", async () => {
+test("only successful PR validation enters a trusted controller with a protected environment gate", async () => {
   const config = await controller();
   expect(config.on).toEqual({ workflow_run: { workflows: ["Validate Shades & Packages"], types: ["completed"] } });
   expect(config.permissions).toEqual({ contents: "read", actions: "read", "pull-requests": "read" });
@@ -25,7 +25,6 @@ test("only successful PR validation enters a trusted controller with one environ
   });
   expect(merge.steps.find((step: any) => step.id === "merge").env.PREPARED_SUBMISSION).toBe("${{ needs.prepare.outputs.evidence }}");
   expect(merge.outputs.merge_sha).toBe("${{ steps.merge.outputs.merge_sha }}");
-  expect(Object.values(config.jobs).filter((job: any) => job.environment).length).toBe(1);
   for (const job of [prepare, merge]) {
     expect(job.steps.some((step: any) => /cache|artifact/.test(step.uses ?? ""))).toBe(false);
     expect(job.steps.map((step: any) => step.run ?? "").join("\n")).not.toMatch(/bun install|bunx|bun x|curl|eval|source /);

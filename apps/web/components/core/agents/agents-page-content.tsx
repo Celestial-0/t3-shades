@@ -1,5 +1,6 @@
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
+import { Disclosure } from "@/components/ui/disclosure"
 import { ShadePreview } from "@/components/core/shade-preview/shade-preview"
 import { SkillCommand } from "@/components/core/skill/skill-command"
 import { agentSkills } from "@/lib/core/agents/agent-skills"
@@ -15,7 +16,7 @@ export function AgentsPageContent({ shade }: { shade?: CatalogShade }) {
       <section
         aria-labelledby="agents-heading"
         data-enter
-        className="grid min-h-[calc(100svh-8rem)] content-start items-start gap-10 pt-4 pb-16 sm:pt-8 lg:grid-cols-[0.85fr_1.15fr] lg:gap-16 lg:pt-12"
+        className="grid min-h-[calc(100svh---spacing(32))] content-start items-start gap-10 pt-4 pb-16 sm:pt-8 lg:grid-cols-[0.85fr_1.15fr] lg:gap-16 lg:pt-12"
       >
         <AgentPageEntrance>
           <div className="space-y-8">
@@ -153,7 +154,7 @@ export function AgentsPageContent({ shade }: { shade?: CatalogShade }) {
                   {skill.description}
                 </p>
               </div>
-              <dl className="grid gap-4 text-sm leading-6 sm:grid-cols-[3.5rem_1fr] sm:gap-x-4 sm:gap-y-3">
+              <dl className="grid gap-4 text-sm leading-6 sm:grid-cols-[--spacing(14)_1fr] sm:gap-x-4 sm:gap-y-3">
                 <dt className="font-medium text-muted-foreground">Bring</dt>
                 <dd>{skill.input}</dd>
                 <dt className="font-medium text-muted-foreground">Get</dt>
@@ -185,16 +186,10 @@ export function AgentsPageContent({ shade }: { shade?: CatalogShade }) {
                   ? "The agent designs the palette; the CLI validates the files. Ask to install the theme, then select it in Settings → Appearance → Theme."
                   : "Use a trusted source checkout and confirm theme attribution and artwork rights. GitHub submission and publication need separate approval."}
               </p>
-              <details className="group border-t pt-3">
-                <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 rounded-sm py-2 text-sm font-medium outline-none hover:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
-                  Install from a source checkout
-                  <span
-                    aria-hidden="true"
-                    className="text-lg group-open:rotate-45 motion-safe:transition-transform"
-                  >
-                    +
-                  </span>
-                </summary>
+              <Disclosure
+                title="Install from a source checkout"
+                className="border-t pt-3"
+              >
                 <div className="space-y-4 pt-4">
                   <p className="text-sm leading-6 text-foreground/80">
                     From a trusted repository root, run{" "}
@@ -209,7 +204,7 @@ export function AgentsPageContent({ shade }: { shade?: CatalogShade }) {
                     label="Copy checkout command"
                   />
                 </div>
-              </details>
+              </Disclosure>
               <Button
                 nativeButton={false}
                 role="link"

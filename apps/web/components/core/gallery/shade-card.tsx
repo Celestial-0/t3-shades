@@ -5,10 +5,12 @@ import Link from "next/link"
 import { motion } from "motion/react"
 import type { CatalogShade } from "@/lib/core/catalog/catalog-types"
 import { ShadePreview } from "@/components/core/shade-preview/shade-preview"
+import { PreviewAppearance } from "@/components/core/shade-preview/preview-appearance"
 import { AuthorName } from "@/components/core/site/author-name"
-import { CopyButton } from "@/components/interior/copy-button"
+import { CopyButton } from "@/components/ui/copy-button"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Card } from "@/components/ui/card"
 
 export type ShadeInstallInstructions = {
   command: string
@@ -38,9 +40,10 @@ export const ShadeCard = memo(function ShadeCard({
       }}
       className="h-full min-w-0"
     >
-      <article
+      <Card
+        role="article"
         aria-labelledby={`shade-${shade.id}`}
-        className="@container flex h-full min-w-0 flex-col overflow-hidden rounded-xl border-0 bg-card wrap-anywhere text-card-foreground"
+        className="@container h-full min-w-0 gap-0 border-0 py-0 text-base wrap-anywhere shadow-none ring-0"
       >
         <Link
           href={`/shades/${shade.id}/`}
@@ -111,32 +114,12 @@ export const ShadeCard = memo(function ShadeCard({
                 {shade.license} theme code
               </Badge>
             </div>
-            <div
-              role="group"
-              aria-label={`${shade.name} preview appearance`}
-              className="grid auto-cols-fr grid-flow-col gap-1 rounded-lg bg-muted p-1"
-            >
-              {shade.supportsDarkVariant ? (
-                <Button
-                  variant={appearance === "dark" ? "outline" : "ghost"}
-                  className="min-h-11 sm:min-h-9"
-                  aria-pressed={appearance === "dark"}
-                  onClick={() => setAppearance("dark")}
-                >
-                  Dark
-                </Button>
-              ) : null}
-              {shade.supportsLightVariant ? (
-                <Button
-                  variant={appearance === "light" ? "outline" : "ghost"}
-                  className="min-h-11 sm:min-h-9"
-                  aria-pressed={appearance === "light"}
-                  onClick={() => setAppearance("light")}
-                >
-                  Light
-                </Button>
-              ) : null}
-            </div>
+            <PreviewAppearance
+              shade={shade}
+              appearance={appearance}
+              onChange={setAppearance}
+              className="w-full @md:w-auto"
+            />
           </div>
           <div className="mt-auto grid gap-2 pt-4 @xs:grid-cols-2">
             <CopyButton
@@ -155,7 +138,7 @@ export const ShadeCard = memo(function ShadeCard({
             />
           </div>
         </div>
-      </article>
+      </Card>
     </motion.li>
   )
 })

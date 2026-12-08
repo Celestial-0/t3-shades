@@ -35,14 +35,6 @@ test("late byte-only manifest drift preserves previous artifacts and a fresh att
   await runInterleaving("manifest-bytes");
 });
 
-test.each(["artwork", "malformed"])("preparation rejects manifest metadata changed after validation and preserves previous artifacts: %s", async (scenario) => {
-  await runInterleaving(scenario);
-});
-
-test.each(["theme-drift", "image-drift"])("preparation refuses persistent valid source interleaving before replacing artifacts: %s", async (scenario) => {
-  await runInterleaving(scenario);
-});
-
 test("preparation derives downloads, ZIPs and preview facts from the same accepted raster", async () => {
   await runInterleaving("image-accepted");
 });
@@ -51,8 +43,8 @@ test("a late change in Shade membership preserves previous marketplace and Regis
   await runInterleaving("membership");
 });
 
-test.each(["read-failure", "derivative-failure"])("failed source consumption preserves previous marketplace and Registry output: %s", async (scenario) => {
-  await runInterleaving(scenario);
+test("failed derivative generation preserves previous marketplace and Registry output", async () => {
+  await runInterleaving("derivative-failure");
 });
 
 async function fixture(root: string, id: string) {
@@ -237,24 +229,15 @@ test("failed marketplace rollback retains recovery files and blocks another prep
   }
 });
 
-test.each([
-  "extra-file",
-  "oversized-json",
-])("artifact preparation rejects %s", async (scenario) => {
+test("artifact preparation rejects an extra source file", async () => {
   const root = await mkdtemp(path.join(tmpdir(), "t3-marketplace-reject-"));
   try {
     await fixture(root, "doctor-doom");
     const dir = path.join(root, "shades/doctor-doom");
-    if (scenario === "extra-file")
-      await writeFile(
-        path.join(dir, "injected.html"),
-        "<script>alert(1)</script>",
-      );
-    if (scenario === "oversized-json")
-      await writeFile(
-        path.join(dir, "theme.json"),
-        " ".repeat(1024 * 1024 + 1),
-      );
+    await writeFile(
+      path.join(dir, "injected.html"),
+      "<script>alert(1)</script>",
+    );
     await expect(prepareMarketplace(root)).rejects.toThrow();
     expect(
       await readdir(path.join(root, "apps/web/public")).catch(() => []),

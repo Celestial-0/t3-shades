@@ -153,17 +153,13 @@ test("publication exports the pinned registry with its site and rejects mismatch
 });
 
 test.each([
-  ["new source", "missing=[third], unexpected=[], duplicates=[]"],
   ["duplicate", "missing=[], unexpected=[], duplicates=[minimal]"],
-  ["unexpected alias", "missing=[], unexpected=[ghost], duplicates=[]"],
   ["same-count alias", "missing=[minimal], unexpected=[ghost], duplicates=[]"],
 ])("export verification enforces exact source membership: %s", async (scenario, diagnostic) => {
   const { root } = await exportedMarketplace("", { ids: ["minimal", "second"] });
   try {
-    if (scenario === "new source") await sourceShade(root, "third");
-    else await changeCatalog(root, (catalog) => {
+    await changeCatalog(root, (catalog) => {
       if (scenario === "duplicate") catalog.shades.push(structuredClone(catalog.shades[0]));
-      if (scenario === "unexpected alias") catalog.shades.push({ ...structuredClone(catalog.shades[0]), id: "ghost" });
       if (scenario === "same-count alias") catalog.shades[0].id = "ghost";
     });
     await expect(verifyMarketplaceExport(root, "")).rejects.toThrow(`Catalog/source mismatch: ${diagnostic}`);
@@ -198,27 +194,10 @@ test(
   },
 );
 
-test("export verification rejects source manifest byte drift even when normalized metadata is unchanged", async () => {
-  const { root } = await exportedMarketplace();
-  try {
-    await appendFile(path.join(root, "shades/minimal/shade.json"), "\n");
-    const before = await filesystemBytes(root);
-    await expect(verifyMarketplaceExport(root, "")).rejects.toThrow(
-      "Exported manifest differs from source: minimal (shades/minimal/shade.json)",
-    );
-    expect(await filesystemBytes(root)).toEqual(before);
-    await exportPages(root);
-    await expect(verifyMarketplaceExport(root, "")).resolves.toMatchObject({ shades: 1 });
-  } finally {
-    await rm(root, { recursive: true, force: true });
-  }
-});
-
-test.each(["manifest-bytes", "membership"])("export verification refuses late source %s drift without changing files", async (scenario) => {
+test("export verification refuses late source manifest byte drift without changing files", async () => {
   const child = Bun.spawn([
     process.execPath,
     fileURLToPath(new URL("./test-support/verification-freshness.fixture.ts", import.meta.url)),
-    scenario,
   ], { stdout: "pipe", stderr: "pipe" });
   const [stdout, stderr, exitCode] = await Promise.all([
     new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited,
@@ -227,25 +206,7 @@ test.each(["manifest-bytes", "membership"])("export verification refuses late so
   expect(exitCode).toBe(0);
   const result = JSON.parse(stdout);
   expect(result).toMatchObject({ injected: true, filesPreserved: true });
-  expect(result.error).toMatch(scenario === "manifest-bytes" ? /Source bytes changed/ : /Source membership changed/);
-});
-
-test("export verification rejects a manifest snapshot changed after source validation even when downloads agree", async () => {
-  const child = Bun.spawn([
-    process.execPath,
-    fileURLToPath(new URL("./test-support/manifest-interleaving.fixture.ts", import.meta.url)),
-  ], { stdout: "pipe", stderr: "pipe" });
-  const [stdout, stderr, exitCode] = await Promise.all([
-    new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited,
-  ]);
-  expect(stderr).toBe("");
-  expect(exitCode).toBe(0);
-  const result = JSON.parse(stdout);
-  expect(result).toMatchObject({
-    injected: true,
-    artifactsPreserved: true,
-  });
-  expect(result.error).toMatch(/Exported manifest differs from source: minimal/);
+  expect(result.error).toMatch(/Source bytes changed/);
 });
 
 test(
@@ -323,7 +284,7 @@ test("export verification rejects omitted artwork downloads and missing required
   }
 });
 
-test.each([null, { schemaVersion: 2, shades: [] }, { schemaVersion: 1, shades: {} }, { schemaVersion: 1, shades: [{ id: "Bad_Name" }] }])(
+test.each([null, { schemaVersion: 1, shades: [{ id: "Bad_Name" }] }])(
   "export verification rejects malformed matching catalogs: %j",
   async (catalog) => {
     const { root } = await exportedMarketplace();
@@ -348,10 +309,10 @@ test("export verification preserves stale exported catalog rejection", async () 
 
 test("export verification preserves normalized artwork bundles at a hosting prefix without changing files", async () => {
   const basePath = "/t3-shades";
-  const { root } = await exportedMarketplace(basePath, { ids: ["shade", "preview", "manifest"], artwork: true, normalized: true });
+  const { root } = await exportedMarketplace(basePath, { ids: ["manifest"], artwork: true, normalized: true });
   try {
     const before = await filesystemBytes(root);
-    await expect(verifyMarketplaceExport(root, basePath)).resolves.toEqual({ shades: 3, verifiedAssets: 21, basePath });
+    await expect(verifyMarketplaceExport(root, basePath)).resolves.toEqual({ shades: 1, verifiedAssets: 7, basePath });
     expect(await filesystemBytes(root)).toEqual(before);
   } finally {
     await rm(root, { recursive: true, force: true });

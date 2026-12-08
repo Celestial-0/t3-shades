@@ -48,10 +48,17 @@ export async function captureRegistrySources(
     const failing = validation.results.filter((result) => !result.valid).map((result) =>
       `${result.id}:\n${result.issues.filter((issue) => issue.severity === "error").map((issue) => `  - [${issue.code}] ${issue.message}`).join("\n")}`
     ).join("\n");
-    throw new Error(`Registry validation failed:\n${failing}`);
+    throw new SourceValidationError(validation, `Registry validation failed:\n${failing}`);
   }
   shades.sort((a, b) => a.id.localeCompare(b.id));
   const index = parseRegistryIndex({ schemaVersion: 1, repository: options?.repository ?? DEFAULT_GITHUB_REPOSITORY,
     ...(options?.sourceRevision !== undefined ? { sourceRevision: options.sourceRevision } : {}), shadeCount: shades.length, shades });
   return { index, validation, checkpoint };
+}
+
+export class SourceValidationError extends Error {
+  constructor(readonly validation: AllShadesValidationResult, message: string) {
+    super(message);
+    this.name = "SourceValidationError";
+  }
 }

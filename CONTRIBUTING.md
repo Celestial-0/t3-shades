@@ -21,10 +21,16 @@ These commands build and run the CLI from your checkout. Publishing the CLI pack
 
 Click Agent Contribution to copy a short skill bootstrap instruction. It checks whether `contribute-t3-shade` is available, installs it when needed, reloads the available skills and invokes it for your theme's name, ID or source path. The instructions below are also available if you prefer to install and invoke the skill yourself.
 
-After building the source checkout, install the contribution skill:
+After building the source checkout, preview the contribution skill installation:
 
 ```bash
-bun packages/cli/dist/bin.js skill install contribute-t3-shade
+bun packages/cli/dist/bin.js skill install contribute-t3-shade --dir .agents/skills --dry-run
+```
+
+Review the selected skill and destination, then install separately with the same parent directory:
+
+```bash
+bun packages/cli/dist/bin.js skill install contribute-t3-shade --dir .agents/skills
 ```
 
 Reload your agent's skills, then provide the name, ID or source path of an existing theme:

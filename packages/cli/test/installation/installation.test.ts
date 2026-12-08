@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
-import { existsSync, type PathLike } from "node:fs";
+import type { PathLike } from "node:fs";
 import fs, { mkdir, readFile, readdir, rename, rm, symlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import test, { mock } from "node:test";
 import { createHash } from "node:crypto";
 import { buildRegistryCommand, installShade, uninstallShade } from "../../src/index.js";
+import { CommandError } from "../../src/index.js";
 import { installationFixture, sourceFixture } from "../support/installation-fixture.js";
 
 async function retainedOriginalPath(directory: string, name: string): Promise<string> {
@@ -14,19 +15,6 @@ async function retainedOriginalPath(directory: string, name: string): Promise<st
   const original = journal.entries.find((entry: { name: string }) => entry.name === name).original;
   return path.join(directory, recovery, original);
 }
-
-test("installation protects orphaned and stale sidecars even when JSON is absent", async () => {
-  const f = await installationFixture();
-  try {
-    const sidecar = path.join(f.dir, "frost.png");
-    await writeFile(sidecar, "my wallpaper");
-    await assert.rejects(() => installShade("frost", f.opts), /--force/i);
-    assert.equal(await readFile(sidecar, "utf8"), "my wallpaper");
-    assert.equal(existsSync(path.join(f.dir, "frost.json")), false);
-    assert.equal((await installShade("frost", { ...f.opts, force: true })).status, "updated");
-    assert.equal(existsSync(sidecar), false);
-  } finally { await rm(f.root, { recursive: true, force: true }); }
-});
 
 test("installation rolls back both original files when publishing the second file fails", async () => {
   const f = await installationFixture();
@@ -45,7 +33,7 @@ test("installation rolls back both original files when publishing the second fil
       if (String(source).endsWith(".new") && String(destination).endsWith("frost.png")) throw new Error("Injected disk publication failure");
       return originalLink(source, destination);
     });
-    await assert.rejects(() => installShade("frost", { ...f.opts, force: true }), /publication failure/);
+    await assert.rejects(() => installShade("frost", { ...f.opts, force: true }), (error) => error instanceof CommandError && error.code === "TRANSACTION_FAILED" && error.details.effect === "rolled-back");
     assert.equal(await readFile(path.join(f.dir, "frost.json"), "utf8"), "original theme");
     assert.equal(await readFile(path.join(f.dir, "frost.png"), "utf8"), "original wallpaper");
     assert.deepEqual((await readdir(f.dir)).sort(), ["frost.json", "frost.png"]);
@@ -54,39 +42,50 @@ test("installation rolls back both original files when publishing the second fil
 
 test("hostile registries and mismatched payloads cannot change local files even with force", async () => {
   const f = await installationFixture();
-  const indexPath = path.join(f.repoRoot, "registry", "index.json");
   try {
+    const theme = await readFile(path.join(f.shadeDir, "theme.json"));
+    const registryUrl = "https://trusted.github.io/shades/marketplace/registry.json";
+    const themeUrl = "https://raw.githubusercontent.com/trusted/shades/main/shades/frost/theme.json";
+    const backgroundUrl = "https://raw.githubusercontent.com/trusted/shades/main/shades/frost/background.png";
+    const originalTheme = Buffer.from("locally edited theme\n");
+    const originalSidecar = Buffer.from("locally owned stale sidecar\n");
+    await writeFile(path.join(f.dir, "frost.json"), originalTheme);
+    await writeFile(path.join(f.dir, "frost.png"), originalSidecar);
+    const preserved = async () => {
+      assert.deepEqual(await readFile(path.join(f.dir, "frost.json")), originalTheme);
+      assert.deepEqual(await readFile(path.join(f.dir, "frost.png")), originalSidecar);
+      assert.deepEqual((await readdir(f.dir)).sort(), ["frost.json", "frost.png"]);
+    };
+    const remote = (index: typeof f.index, background?: Buffer) => ({
+      repository: "trusted/shades", registryUrl, dir: f.dir, force: true,
+      fetcher: async (url: string) => {
+        if (url === registryUrl) return Response.json(index);
+        if (url === themeUrl) return new Response(theme);
+        if (url === backgroundUrl && background) return new Response(background);
+        throw new Error(`Unexpected hostile-registry request: ${url}`);
+      }
+    });
     for (const update of [
       { sha256: { theme: "0".repeat(64), background: null } },
       { name: "Different catalog name" }
     ]) {
       const index = structuredClone(f.index);
       Object.assign(index.shades[0], update);
-      await writeFile(indexPath, JSON.stringify(index));
-      await assert.rejects(() => installShade("frost", f.opts));
-      assert.deepEqual(await readdir(f.dir), []);
+      await assert.rejects(() => installShade("frost", remote(index)), (error) => error instanceof CommandError && error.code === "INTEGRITY_MISMATCH" && error.details.effect === "none");
+      await preserved();
     }
     const bytes = Buffer.from("not a raster image");
     const index = structuredClone(f.index);
     Object.assign(index.shades[0], { hasBackground: true, backgroundFile: "background.png", backgroundSizeBytes: bytes.length, artwork: { file: "background.png", source: "Test", license: "CC0" } });
     index.shades[0].files.background = "shades/frost/background.png";
     index.shades[0].sha256.background = createHash("sha256").update(bytes).digest("hex");
-    await writeFile(path.join(f.shadeDir, "background.png"), bytes);
-    await writeFile(indexPath, JSON.stringify(index));
-    await assert.rejects(() => installShade("frost", f.opts), /raster|image/i);
-    assert.deepEqual(await readdir(f.dir), []);
+    await assert.rejects(() => installShade("frost", remote(index, bytes)), /raster|image/i);
+    await preserved();
 
     const inconsistent = structuredClone(f.index);
     inconsistent.shades[0].swatches.base.canvas = "oklch(0.2 0 0)";
-    await writeFile(indexPath, JSON.stringify(inconsistent));
-    const originalTheme = Buffer.from("locally edited theme\n");
-    const originalSidecar = Buffer.from("locally owned stale sidecar\n");
-    await writeFile(path.join(f.dir, "frost.json"), originalTheme);
-    await writeFile(path.join(f.dir, "frost.png"), originalSidecar);
-    await assert.rejects(() => installShade("frost", { ...f.opts, force: true }), /metadata\/capabilities differ from registry/);
-    assert.deepEqual(await readFile(path.join(f.dir, "frost.json")), originalTheme);
-    assert.deepEqual(await readFile(path.join(f.dir, "frost.png")), originalSidecar);
-    assert.deepEqual((await readdir(f.dir)).sort(), ["frost.json", "frost.png"]);
+    await assert.rejects(() => installShade("frost", remote(inconsistent)), /metadata\/capabilities differ from registry/);
+    await preserved();
   } finally { await rm(f.root, { recursive: true, force: true }); }
 });
 
@@ -115,7 +114,7 @@ test("failed rollback retains a recovery journal and blocks further writes until
   try {
     await writeFile(path.join(f.dir, "frost.json"), "irreplaceable original");
     mock.method(fs, "link", async () => { throw new Error("Injected filesystem outage"); });
-    await assert.rejects(() => installShade("frost", { ...f.opts, force: true }), /recovery files retained/i);
+    await assert.rejects(() => installShade("frost", { ...f.opts, force: true }), (error) => error instanceof CommandError && error.code === "RECOVERY_REQUIRED" && error.details.effect === "recovery-required" && typeof error.details.recoveryPath === "string");
     mock.restoreAll();
     const original = await retainedOriginalPath(f.dir, "frost.json");
     assert.equal(await readFile(original, "utf8"), "irreplaceable original");
@@ -159,7 +158,7 @@ test("backup cleanup failure reports installed files and does not roll back part
       }
       return originalRm(target, options);
     });
-    await assert.rejects(() => installShade("frost", { ...f.opts, force: true }), /installed.*cleanup.*recovery/i);
+    await assert.rejects(() => installShade("frost", { ...f.opts, force: true }), (error) => error instanceof CommandError && error.code === "CLEANUP_FAILED" && error.details.effect === "published" && typeof error.details.recoveryPath === "string");
     mock.restoreAll();
     assert.deepEqual(await readFile(path.join(f.dir, "frost.json")), await readFile(path.join(f.shadeDir, "theme.json")));
     await assert.rejects(() => uninstallShade("frost", { dir: f.dir }), /recovery/i);

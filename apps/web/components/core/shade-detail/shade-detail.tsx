@@ -12,6 +12,7 @@ import { DetailInstall } from "./detail-install"
 import { DetailInstallActions } from "./detail-install-actions"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Disclosure } from "@/components/ui/disclosure"
 
 function DownloadFile({
   asset,
@@ -275,10 +276,10 @@ export function ShadeDetail({ shade }: { shade: CatalogShade }) {
             label="Manual installation notes"
           />
         </ul>
-        <details className="min-w-0 rounded-md border p-4 text-sm sm:p-5">
-          <summary className="cursor-pointer rounded-sm leading-6 font-medium text-pretty outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            Source files and expected hashes
-          </summary>
+        <Disclosure
+          title="Source files and expected hashes"
+          className="rounded-md border p-4 text-sm sm:p-5"
+        >
           <dl className="mt-5 grid gap-5 border-t pt-5 text-xs leading-6">
             <div className="grid min-w-0 gap-2">
               <dt className="font-mono break-all">{shade.files.theme}</dt>
@@ -323,7 +324,7 @@ export function ShadeDetail({ shade }: { shade: CatalogShade }) {
               </div>
             ) : null}
           </dl>
-        </details>
+        </Disclosure>
       </section>
       <DetailInstall shade={shade} />
     </article>

@@ -5,6 +5,7 @@ import localFont from "next/font/local"
 import "./globals.css"
 import { ThemeProvider } from "@/components/core/site/theme-provider"
 import { SiteShell } from "@/components/core/site/site-shell"
+import { TooltipProvider } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
 
 const fontBody = DM_Sans({
@@ -58,7 +59,7 @@ const documentUtilities = [
   "[scrollbar-width:thin] [scrollbar-color:var(--muted-foreground)_var(--background)]",
   "[:where(&)_*]:border-border [:where(&)_*]:outline-ring/50",
   "[&_*]:[scrollbar-width:thin] [&_*]:[scrollbar-color:var(--muted-foreground)_var(--background)]",
-  "[&_input]:[caret-color:var(--foreground)] [&_textarea]:[caret-color:var(--foreground)]",
+  "[&_input]:caret-foreground [&_textarea]:caret-foreground",
   "motion-reduce:animate-none! motion-reduce:transition-none! motion-reduce:scroll-auto!",
   "motion-reduce:[&_*]:animate-none! motion-reduce:[&_*]:transition-none! motion-reduce:[&_*]:scroll-auto!",
   "motion-reduce:[&_*::before]:animate-none! motion-reduce:[&_*::before]:transition-none!",
@@ -118,7 +119,9 @@ export default function RootLayout({
     >
       <body className="bg-background text-foreground selection:bg-primary selection:text-primary-foreground">
         <ThemeProvider>
-          <SiteShell>{children}</SiteShell>
+          <TooltipProvider>
+            <SiteShell>{children}</SiteShell>
+          </TooltipProvider>
         </ThemeProvider>
       </body>
     </html>

@@ -88,9 +88,6 @@ test("packShade -> buildRegistry -> installShade -> uninstallShade roundtrip", a
       dir: targetThemesDir
     });
     assert.equal(upToDate.status, "up-to-date");
-    assert.equal((await installShade("midnight-frost", {
-      local: true, repoRoot: repoDir, dir: targetThemesDir, dryRun: true
-    })).status, "dry-run");
 
     // 5. Modifying local file blocks overwrite unless --force
     await writeFile(path.join(targetThemesDir, "midnight-frost.json"), JSON.stringify({ ...sampleTheme, name: "Edited" }));

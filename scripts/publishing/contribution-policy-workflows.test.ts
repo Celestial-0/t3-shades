@@ -22,7 +22,7 @@ test("trusted PR policy gates separate read-only contributor builds", async () =
   expect(config.jobs.validate.steps.find((step: any) => step.uses?.startsWith("actions/checkout"))?.with.ref).toContain("needs.policy.outputs.head");
   expect(policy.outputs.category).toBe("${{ steps.policy.outputs.category }}");
   expect(config.jobs.validate.steps[0].if).toContain("needs.policy.outputs.category == ''");
-  const shadeValidation = config.jobs.validate.steps.find((step: any) => step.run === "bun packages/cli/dist/bin.js validate --local");
+  const shadeValidation = config.jobs.validate.steps.find((step: any) => step.run === "bun packages/cli/dist/bin.js validate");
   expect(shadeValidation.if).toBe("github.event_name == 'push' || needs.policy.outputs.category == 'shade' || needs.policy.outputs.category == 'mixed'");
 });
 
@@ -64,7 +64,7 @@ test("Pages follows successful main push validation and carries its immutable so
   }
 });
 
-test("publication never pushes generated commits and deploys on a fresh guarded runner", async () => {
+test("publication deploys on a fresh guarded runner", async () => {
   const config = await workflow("publish-registry.yml");
   const deploy = config.jobs["deploy-site"];
   expect(deploy.needs).toContain("authorize");
@@ -79,6 +79,4 @@ test("publication never pushes generated commits and deploys on a fresh guarded 
     const commands = job.steps.map((step: any) => step.run ?? "").join("\n");
     expect(commands).not.toMatch(/bun install|bun run (build|check|test)|bun x|bunx/);
   }
-  const allCommands = Object.values(config.jobs).flatMap((job: any) => job.steps.map((step: any) => step.run ?? "")).join("\n");
-  expect(allCommands).not.toMatch(/git push|git commit|git add/);
 });

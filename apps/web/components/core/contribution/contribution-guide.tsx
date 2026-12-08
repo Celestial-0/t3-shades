@@ -1,4 +1,5 @@
 import { ContributionSkill } from "@/components/core/contribution/contribution-skill"
+import { CodeBlock, CodeBlockContent } from "@/components/ui/code-block"
 import {
   DocsHeader,
   DocsPage,
@@ -65,15 +66,18 @@ function GuideBlocks({
         )
       case "code":
         return (
-          <pre
+          <CodeBlock
             key={index}
-            tabIndex={0}
-            role="region"
-            aria-label={`${label}: ${block.language} example`}
-            className="max-w-full overflow-x-auto rounded-lg border bg-muted/40 p-4 text-sm leading-6 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="border-border bg-muted/40 dark:bg-muted/40"
           >
-            <code>{block.text}</code>
-          </pre>
+            <CodeBlockContent
+              role="region"
+              aria-label={`${label}: ${block.language} example`}
+              className="p-4 text-sm leading-6"
+            >
+              {block.text}
+            </CodeBlockContent>
+          </CodeBlock>
         )
     }
   })

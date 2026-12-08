@@ -47,13 +47,11 @@ function buildGradient(pos: number, colors: string[], textColor: string) {
 
 function measureWidths(el: HTMLElement, texts: string[]) {
   const ghost = el.cloneNode() as HTMLElement
-  Object.assign(ghost.style, {
-    position: "absolute",
-    visibility: "hidden",
-    pointerEvents: "none",
-    width: "auto",
-    whiteSpace: "nowrap",
-  })
+  ghost.className = cn(
+    ghost.className,
+    "pointer-events-none invisible absolute w-auto whitespace-nowrap"
+  )
+  ghost.style.removeProperty("width")
   el.parentElement!.appendChild(ghost)
   const widths = texts.map((t) => {
     ghost.textContent = t
@@ -224,21 +222,14 @@ export function DiaTextReveal({
   return (
     <motion.span
       ref={spanRef}
-      className={cn("align-bottom leading-[100%] text-inherit", className)}
+      className={cn(
+        "-translate-y-0.5 bg-size-[100%_100%] bg-clip-text align-bottom leading-none text-transparent",
+        isMulti && "inline-block overflow-hidden whitespace-nowrap",
+        className
+      )}
       style={{
-        transform: "translateY(-2px)",
-        color: "transparent",
-        backgroundClip: "text",
-        WebkitBackgroundClip: "text",
-        backgroundSize: "100% 100%",
         backgroundImage,
-        ...(isMulti && {
-          display: "inline-block",
-          overflow: "hidden",
-          whiteSpace: "nowrap",
-          verticalAlign: "text-center",
-          ...(fixedW != null && { width: fixedW }),
-        }),
+        ...(fixedW != null && { width: fixedW }),
       }}
       animate={animatedW != null ? { width: animatedW } : undefined}
       transition={{ duration: 0.4, ease: [0.4, 0, 0.2, 1] }}

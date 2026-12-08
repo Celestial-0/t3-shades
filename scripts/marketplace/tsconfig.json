@@ -12,7 +12,6 @@
   "include": [
     "prepare-marketplace.ts",
     "prepare-marketplace.test.ts",
-    "palette-preparation.test.ts",
     "palette-tokens.mjs",
     "verify-marketplace-export.ts",
     "verify-marketplace-export.test.ts",

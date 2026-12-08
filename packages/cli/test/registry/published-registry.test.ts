@@ -1,10 +1,24 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { readFile, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { buildRegistryCommand, installShade } from "../../src/index.js";
+import { buildRegistryCommand, CommandError, installShade } from "../../src/index.js";
 import { installationFixture, sourceFixture } from "../support/installation-fixture.js";
 import { VALID_JPG_BYTES } from "../support/image-fixture.js";
+
+test("source capture survives asynchronous environment changes and retains revision precedence", () => {
+  const child = spawnSync(process.execPath, [fileURLToPath(new URL("../support/source-interleaving.fixture.ts", import.meta.url))], { encoding: "utf8", timeout: 8_000 });
+  assert.ifError(child.error);
+  assert.equal(child.status, 0, child.stderr || child.stdout);
+});
+
+test("a local source replacement after discovery fails hash verification before forced writes", () => {
+  const child = spawnSync(process.execPath, [fileURLToPath(new URL("../support/source-interleaving.fixture.ts", import.meta.url)), "local"], { encoding: "utf8", timeout: 8_000 });
+  assert.ifError(child.error);
+  assert.equal(child.status, 0, child.stderr || child.stdout);
+});
 
 async function publishedFixture(backgroundFile: "background.jpg" | "background.png", background: Buffer, suffix: string) {
   const f = await sourceFixture();
@@ -40,14 +54,11 @@ test("overlapping invocations install their own published bundle bytes from the 
       const requests: string[] = [];
       const fetcher = async (url: string, init?: RequestInit) => {
         assert.equal(init?.redirect, "error");
-        assert.ok(init?.signal instanceof AbortSignal);
-        assert.equal(init.signal.aborted, false);
-        assert.equal(new Headers(init.headers).get("User-Agent"), "t3-shades-cli/0.0.4");
         requests.push(url);
         if (url === registryUrl) {
           if (++started === 2) bothStarted();
           await Promise.race([gate, new Promise<never>((_resolve, reject) => {
-            init.signal!.addEventListener("abort", () => reject(init.signal!.reason), { once: true });
+            init?.signal?.addEventListener("abort", () => reject(init.signal!.reason), { once: true });
           })]);
           return Response.json({ ...f.index, repository: "contributor/not-the-authority", sourceRevision });
         }
@@ -68,6 +79,9 @@ test("overlapping invocations install their own published bundle bytes from the 
     const results = await completed;
     for (const [i, f] of fixtures.entries()) {
       assert.equal(results[i].status, "installed");
+      assert.deepEqual(results[i].source, {
+        mode: "remote", registryUrl, repository: "trusted/shades", declaredRepository: "contributor/not-the-authority", sourceRevision: (i === 0 ? "a" : "b").repeat(40), branch: (i === 0 ? "a" : "b").repeat(40)
+      });
       assert.deepEqual(invocations[i].requests, [registryUrl, invocations[i].themeUrl, invocations[i].backgroundUrl]);
       assert.deepEqual(await readFile(path.join(f.dir, "frost.json")), f.theme);
       assert.deepEqual(await readFile(path.join(f.dir, `frost${path.extname(f.backgroundFile)}`)), f.background);
@@ -113,7 +127,8 @@ test("a late sidecar transport failure preserves every destination file even wit
       if (url === backgroundUrl) throw failure;
       throw new Error(`Unexpected published download: ${url}`);
     };
-    await assert.rejects(() => installShade("frost", { repository: "trusted/shades", dir: f.dir, force: true, fetcher }), (error) => error === failure);
+    await assert.rejects(() => installShade("frost", { repository: "trusted/shades", dir: f.dir, force: true, fetcher }),
+      (error) => error instanceof CommandError && error.code === "DOWNLOAD_FAILED" && error.cause === failure && error.details.url === backgroundUrl);
     assert.deepEqual(requests, [registryUrl, themeUrl, backgroundUrl]);
     assert.deepEqual((await readdir(f.dir)).sort(), [...originals.keys()].sort());
     for (const [name, bytes] of originals) assert.deepEqual(await readFile(path.join(f.dir, name)), bytes);

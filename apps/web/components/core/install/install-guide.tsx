@@ -7,6 +7,8 @@ import {
   DocsSection,
 } from "@/components/core/docs/docs-page"
 import { CopyText } from "@/components/core/shade-detail/copy-text"
+import { Disclosure } from "@/components/ui/disclosure"
+import { CodeBlock, CodeBlockContent } from "@/components/ui/code-block"
 
 const sections = [
   { id: "choose-and-inspect", title: "Choose & inspect" },
@@ -31,14 +33,15 @@ function Code({ children }: { children: ReactNode }) {
 
 function Command({ label, text }: { label: string; text: string }) {
   return (
-    <pre
-      tabIndex={0}
-      role="region"
-      aria-label={label}
-      className="max-w-full overflow-x-auto rounded-md border bg-muted/40 p-4 font-mono text-xs leading-6 outline-none select-text focus-visible:ring-2 focus-visible:ring-ring sm:p-5"
-    >
-      <code>{text}</code>
-    </pre>
+    <CodeBlock className="rounded-md border-border bg-muted/40 dark:bg-muted/40">
+      <CodeBlockContent
+        role="region"
+        aria-label={label}
+        className="p-4 text-xs leading-6 select-text sm:p-5"
+      >
+        {text}
+      </CodeBlockContent>
+    </CodeBlock>
   )
 }
 
@@ -250,10 +253,10 @@ export function InstallGuide() {
           label="Install Tsaritsa from the reviewed source checkout"
           text={buildInstallCommand("tsaritsa", { local: true })}
         />
-        <details className="min-w-0 border-y py-5">
-          <summary className="cursor-pointer rounded-sm text-sm leading-6 font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            Remote repositories and registry overrides
-          </summary>
+        <Disclosure
+          title="Remote repositories and registry overrides"
+          className="border-y py-5"
+        >
           <div className="mt-4 max-w-lg space-y-4 text-sm leading-7">
             <p>
               Remote commands default to <Code>Celestial-0/t3-shades</Code> on
@@ -271,7 +274,7 @@ export function InstallGuide() {
               revision explicitly.
             </p>
           </div>
-        </details>
+        </Disclosure>
       </DocsSection>
 
       <DocsSection id="update-and-remove" title="Update & remove">

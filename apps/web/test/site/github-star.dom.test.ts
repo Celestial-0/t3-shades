@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test"
 
 // Keep NumberFlow's custom element and browser globals separate from gallery tests.
-test("GitHub star link, real count updates and unavailable-count fallback", async () => {
+test("GitHub star counts stay unavailable after invalid data and network failure", async () => {
   const result = Bun.spawn({
     cmd: [process.execPath, "test", "./test/site/github-star.dom-cases.tsx"],
     cwd: import.meta.dir + "/../..",

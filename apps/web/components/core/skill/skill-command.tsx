@@ -1,6 +1,7 @@
 "use client"
 
-import { CopyButton } from "@/components/interior/copy-button"
+import { CopyButton } from "@/components/ui/copy-button"
+import { CodeBlock, CodeBlockContent } from "@/components/ui/code-block"
 
 export function SkillCommand({
   command,
@@ -11,21 +12,21 @@ export function SkillCommand({
 }) {
   return (
     <div className="@container min-w-0">
-      <div className="flex min-w-0 flex-col gap-3 rounded-lg border bg-background p-3 @min-[30rem]:flex-row @min-[30rem]:items-start">
-        <pre
-          tabIndex={0}
+      <CodeBlock className="gap-3 border-border bg-background p-3 @lg:flex-row @lg:items-start dark:bg-background">
+        <CodeBlockContent
           aria-label={`${label} text`}
-          className="min-w-0 flex-1 rounded-sm py-2 font-mono text-xs leading-6 wrap-anywhere whitespace-pre-wrap outline-none select-text focus-visible:ring-2 focus-visible:ring-ring"
+          wrap
+          className="flex-1 rounded-sm px-0 py-2 text-xs leading-6 wrap-anywhere select-text"
         >
-          <code>{command}</code>
-        </pre>
+          {command}
+        </CodeBlockContent>
         <CopyButton
           value={command}
           label={label}
           copiedLabel="Copied"
-          className="min-h-11 w-full @min-[30rem]:w-auto"
+          className="min-h-11 w-full @lg:w-auto"
         />
-      </div>
+      </CodeBlock>
     </div>
   )
 }

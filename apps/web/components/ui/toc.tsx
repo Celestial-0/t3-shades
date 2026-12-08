@@ -15,6 +15,7 @@ import {
   type HTMLAttributes,
 } from "react"
 import { cn } from "@/lib/utils"
+import { ScrollArea } from "@/components/ui/scroll-area"
 
 // ============================================================================
 // Types
@@ -202,10 +203,12 @@ export function TOCScrollArea({
   const viewRef = useRef<HTMLDivElement>(null)
 
   return (
-    <div
-      ref={mergeRefs(viewRef, ref)}
+    <ScrollArea
+      ref={ref}
+      viewportRef={viewRef}
+      viewportClassName="[scrollbar-width:none] py-3"
       className={cn(
-        "relative ms-px min-h-0 [scrollbar-width:none] overflow-auto [mask-image:linear-gradient(to_bottom,transparent,white_16px,white_calc(100%-16px),transparent)] py-3 text-sm",
+        "relative ms-px min-h-0 overflow-hidden [mask-image:linear-gradient(to_bottom,transparent,white_--spacing(4),white_calc(100%---spacing(4)),transparent)] text-sm",
         className
       )}
       {...props}
@@ -213,7 +216,7 @@ export function TOCScrollArea({
       <ScrollContext.Provider value={viewRef}>
         {props.children}
       </ScrollContext.Provider>
-    </div>
+    </ScrollArea>
   )
 }
 
@@ -439,7 +442,7 @@ export function TOCItems({
     <>
       <TocThumb
         containerRef={containerRef}
-        className="absolute top-[var(--toc-top)] h-[var(--toc-height)] w-px bg-primary transition-all motion-reduce:transition-none"
+        className="absolute top-(--toc-top) h-(--toc-height) w-px bg-primary transition-all motion-reduce:transition-none"
       />
       <div
         ref={mergeRefs(ref, containerRef)}
@@ -459,7 +462,7 @@ function SimpleTOCItem({ item }: { item: TOCItemType }) {
     <TOCItem
       href={item.url}
       className={cn(
-        "prose flex min-h-11 items-center rounded-sm py-2 text-sm [overflow-wrap:anywhere] text-muted-foreground transition-colors first:pt-0 last:pb-0 hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none data-[active=true]:text-primary motion-reduce:transition-none",
+        "prose flex min-h-11 items-center rounded-sm py-2 text-sm wrap-anywhere text-muted-foreground transition-colors first:pt-0 last:pb-0 hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none data-[active=true]:text-primary motion-reduce:transition-none",
         item.depth <= 2 && "ps-3",
         item.depth === 3 && "ps-6",
         item.depth >= 4 && "ps-8"
@@ -473,12 +476,6 @@ function SimpleTOCItem({ item }: { item: TOCItemType }) {
 // ============================================================================
 // ClerkTOCItems - TOC with depth-aware line that follows the hierarchy
 // ============================================================================
-
-function getItemOffset(depth: number): number {
-  if (depth <= 2) return 14
-  if (depth === 3) return 26
-  return 36
-}
 
 function getLineOffset(depth: number): number {
   return depth >= 3 ? 10 : 0
@@ -577,7 +574,7 @@ export function ClerkTOCItems({
         >
           <TocThumb
             containerRef={containerRef}
-            className="mt-[var(--toc-top)] h-[var(--toc-height)] bg-primary transition-all motion-reduce:transition-none"
+            className="mt-(--toc-top) h-(--toc-height) bg-primary transition-all motion-reduce:transition-none"
           />
         </div>
       ) : null}
@@ -615,10 +612,10 @@ function ClerkTOCItemElement({
   return (
     <TOCItem
       href={item.url}
-      style={{
-        paddingInlineStart: getItemOffset(item.depth),
-      }}
-      className="prose relative flex min-h-11 items-center rounded-sm py-2 text-sm [overflow-wrap:anywhere] text-muted-foreground transition-colors first:pt-0 last:pb-0 hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none data-[active=true]:text-primary motion-reduce:transition-none"
+      className={cn(
+        "prose relative flex min-h-11 items-center rounded-sm py-2 text-sm wrap-anywhere text-muted-foreground transition-colors first:pt-0 last:pb-0 hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none data-[active=true]:text-primary motion-reduce:transition-none",
+        item.depth <= 2 ? "ps-3.5" : item.depth === 3 ? "ps-6.5" : "ps-9"
+      )}
     >
       {offset !== upperOffset ? (
         <svg
@@ -639,12 +636,10 @@ function ClerkTOCItemElement({
       <div
         className={cn(
           "absolute inset-y-0 w-px bg-foreground/10",
+          item.depth >= 3 ? "start-2.5" : "start-0",
           offset !== upperOffset && "top-1.5",
           offset !== lowerOffset && "bottom-1.5"
         )}
-        style={{
-          insetInlineStart: offset,
-        }}
       />
       {item.title}
     </TOCItem>

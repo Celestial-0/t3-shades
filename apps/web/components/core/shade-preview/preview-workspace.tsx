@@ -317,8 +317,7 @@ export function PreviewWorkspace({ children }: { children: ReactNode }) {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none absolute inset-0 grid grid-cols-[23.2376%_minmax(0,1fr)] font-(family-name:--font-preview) text-[0.9138cqw] leading-normal font-normal tracking-normal break-normal whitespace-nowrap select-none"
-      style={{ WebkitTextSizeAdjust: "none", textSizeAdjust: "none" }}
+      className="pointer-events-none absolute inset-0 grid grid-cols-[23.2376%_minmax(0,1fr)] font-(family-name:--font-preview) text-[0.9138cqw] leading-normal font-normal tracking-normal break-normal whitespace-nowrap select-none [-webkit-text-size-adjust:none] [text-size-adjust:none]"
     >
       <PreviewSidebar />
       <div className="flex min-w-0 flex-col">

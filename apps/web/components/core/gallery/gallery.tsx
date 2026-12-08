@@ -15,7 +15,11 @@ import {
   type GalleryQuery,
 } from "@/lib/core/gallery/gallery-query"
 import { ShadeCard, type ShadeInstallInstructions } from "./shade-card"
-import { Input } from "@/components/ui/input"
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from "@/components/ui/input-group"
 import { Label } from "@/components/ui/label"
 import { Button } from "@/components/ui/button"
 import {
@@ -121,28 +125,30 @@ export function Gallery({
       <h2 id="gallery-heading" className="sr-only">
         Browse Shades
       </h2>
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,7rem),1fr))] items-end gap-4 rounded-xl border-0 bg-linear-to-t from-muted/70 via-muted/30 to-background p-4 sm:grid-cols-3 sm:p-5 lg:grid-cols-5 dark:from-muted/50 dark:via-muted/20 dark:to-transparent">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,--spacing(28)),1fr))] items-end gap-4 rounded-xl border-0 bg-linear-to-t from-muted/70 via-muted/30 to-background p-4 sm:grid-cols-3 sm:p-5 lg:grid-cols-5 dark:from-muted/50 dark:via-muted/20 dark:to-transparent">
         <div className="col-span-full flex min-w-0 flex-col gap-2 lg:col-span-4">
           <Label htmlFor="shade-search" className="text-base font-semibold">
             Find a Shade
           </Label>
-          <div className="relative min-w-0">
-            <HugeiconsIcon
-              icon={Search01Icon}
-              strokeWidth={2}
-              aria-hidden="true"
-              className="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-muted-foreground"
-            />
-            <Input
+          <InputGroup className="min-h-12 border-input bg-background shadow-xs transition-colors hover:border-foreground/20 hover:bg-background dark:border-transparent dark:bg-muted/40 dark:shadow-none dark:hover:border-transparent dark:hover:bg-muted/60">
+            <InputGroupAddon className="pl-3.5">
+              <HugeiconsIcon
+                icon={Search01Icon}
+                strokeWidth={2}
+                aria-hidden="true"
+                className="size-5"
+              />
+            </InputGroupAddon>
+            <InputGroupInput
               id="shade-search"
               type="search"
               placeholder="Search name, author, palette or tag…"
               maxLength={300}
               value={query.q}
               onChange={(event) => update({ q: event.target.value })}
-              className="min-h-12 border-input bg-background pl-11 shadow-xs transition-colors hover:border-foreground/20 hover:bg-background md:text-base dark:border-transparent dark:bg-muted/40 dark:shadow-none dark:hover:border-transparent dark:hover:bg-muted/60"
+              className="min-h-11 pl-2.5 md:text-base"
             />
-          </div>
+          </InputGroup>
         </div>
         <Facet
           id="sort"

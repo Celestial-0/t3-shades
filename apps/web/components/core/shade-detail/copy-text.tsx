@@ -2,7 +2,8 @@
 
 import { useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
-import { CopyButton } from "@/components/interior/copy-button"
+import { CopyButton } from "@/components/ui/copy-button"
+import { CodeBlock, CodeBlockContent } from "@/components/ui/code-block"
 
 /** Always-visible, selectable text remains usable when clipboard access is denied. */
 export function CopyText({ label, text }: { label: string; text: string }) {
@@ -50,14 +51,16 @@ export function CopyText({ label, text }: { label: string; text: string }) {
           </span>
         </Button>
       </div>
-      <pre
-        ref={textRef}
-        tabIndex={0}
-        aria-label={`${label} text`}
-        className="max-h-96 overflow-auto rounded-md border bg-muted/40 p-4 font-mono text-xs leading-6 break-words whitespace-pre-wrap outline-none select-text focus-visible:ring-2 focus-visible:ring-ring sm:p-5"
-      >
-        <code>{text}</code>
-      </pre>
+      <CodeBlock className="rounded-md border-border bg-muted/40 dark:bg-muted/40">
+        <CodeBlockContent
+          ref={textRef}
+          aria-label={`${label} text`}
+          wrap
+          className="max-h-96 p-4 text-xs leading-6 break-words select-text sm:p-5"
+        >
+          {text}
+        </CodeBlockContent>
+      </CodeBlock>
     </div>
   )
 }

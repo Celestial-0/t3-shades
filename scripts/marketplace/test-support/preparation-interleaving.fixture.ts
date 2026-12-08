@@ -59,10 +59,6 @@ try {
     css: ".app { background-image: var(--theme-background-image); }",
     contributorNote: "Keep source bytes",
   }));
-  const themeB = Buffer.from(JSON.stringify({
-    ...JSON.parse(themeA.toString()), appearance: "light",
-    colors: { accent: "oklch(0.7 0.12 30)", toolbar: "oklch(0.8 0.03 30)" },
-  }));
   const imageA = await sharp({ create: { width: 2, height: 3, channels: 3, background: "#336699" } }).png().toBuffer();
   const imageB = await sharp({ create: { width: 8, height: 9, channels: 3, background: "#ff6600" } }).png({ compressionLevel: 0 }).toBuffer();
   assert.notEqual(imageA.length, imageB.length);
@@ -77,21 +73,15 @@ try {
   const replacement = Buffer.concat([manifest, Buffer.from("\n \n")]);
   if (scenario === "manifest-bytes") edit = () => originalWriteFile(manifestFile, replacement);
   else if (scenario === "membership") edit = () => mkdir(path.join(root, "shades/new-shade")).then(() => {});
-  else if (scenario === "artwork" || scenario === "malformed") edit = () => originalWriteFile(manifestFile,
-    scenario === "malformed" ? "{" : JSON.stringify({ ...JSON.parse(manifest.toString()), artwork: { ...JSON.parse(manifest.toString()).artwork, credit: "Different credit" } }));
   else if (scenario === "derivative-failure") failure = spyOn(sharp.prototype, "webp").mockImplementation(() => {
     injected = true;
     throw new Error("Injected derivative failure");
   });
-  else capturedEdit = async (file, read) => {
-    const target = scenario.startsWith("image") ? imageFile : themeFile;
-    if (injected || file !== target) return read();
+  else if (scenario === "image-accepted") capturedEdit = async (file, read) => {
+    if (injected || file !== imageFile) return read();
     injected = true;
-    if (scenario === "read-failure") throw new Error("Injected source read failure");
-    if (scenario === "image-accepted") await originalWriteFile(imageFile, imageB);
-    const bytes = await read();
-    if (scenario !== "image-accepted") await originalWriteFile(target, scenario === "theme-drift" ? themeB : imageB);
-    return bytes;
+    await originalWriteFile(imageFile, imageB);
+    return read();
   };
   if (scenario === "image-accepted") {
     const prepared = await prepareMarketplace(root);
@@ -124,8 +114,7 @@ try {
   } else {
     await assert.rejects(() => prepareMarketplace(root),
       scenario === "membership" ? /Source membership changed/ :
-      scenario === "derivative-failure" ? /Injected derivative failure/ :
-      scenario === "read-failure" ? /Injected source read failure/ : /Source bytes changed/);
+      scenario === "derivative-failure" ? /Injected derivative failure/ : /Source bytes changed/);
     assert.deepEqual(await outputBytes(previous.outputDirectory), output);
     assert.deepEqual(await readFile(registryFile), registry);
     assert.deepEqual((await readdir(path.dirname(previous.outputDirectory))).sort(), ["marketplace"]);

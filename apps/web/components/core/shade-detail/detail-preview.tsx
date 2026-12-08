@@ -4,7 +4,7 @@ import { useState } from "react"
 import { motion, useReducedMotion } from "motion/react"
 import type { CatalogShade } from "@/lib/core/catalog/catalog-types"
 import { ShadePreview } from "@/components/core/shade-preview/shade-preview"
-import { Button } from "@/components/ui/button"
+import { PreviewAppearance } from "@/components/core/shade-preview/preview-appearance"
 
 export function DetailPreview({ shade }: { shade: CatalogShade }) {
   const [appearance, setAppearance] = useState(shade.appearance)
@@ -23,28 +23,11 @@ export function DetailPreview({ shade }: { shade: CatalogShade }) {
         <h2 className="text-lg font-semibold tracking-tight">
           Palette preview
         </h2>
-        <div
-          role="group"
-          aria-label={`${shade.name} preview appearance`}
-          className="flex gap-1"
-        >
-          {(["dark", "light"] as const).map((variant) =>
-            (
-              variant === "dark"
-                ? shade.supportsDarkVariant
-                : shade.supportsLightVariant
-            ) ? (
-              <Button
-                key={variant}
-                variant={appearance === variant ? "secondary" : "ghost"}
-                aria-pressed={appearance === variant}
-                onClick={() => setAppearance(variant)}
-              >
-                {variant === "dark" ? "Dark" : "Light"}
-              </Button>
-            ) : null
-          )}
-        </div>
+        <PreviewAppearance
+          shade={shade}
+          appearance={appearance}
+          onChange={setAppearance}
+        />
       </div>
       <ShadePreview shade={shade} appearance={appearance} />
     </motion.div>

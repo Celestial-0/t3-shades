@@ -95,8 +95,15 @@ export function validateRegistryIndex(raw: unknown): { index?: RegistryIndex; is
 
 export function parseRegistryIndex(raw: unknown): RegistryIndex {
   const result = validateRegistryIndex(raw);
-  if (!result.index) throw new Error(`Registry validation failed: ${result.issues.map((i) => i.message).join("; ")}`);
+  if (!result.index) throw new RegistryIndexError(result.issues);
   return result.index;
+}
+
+export class RegistryIndexError extends Error {
+  constructor(readonly issues: ValidationIssue[]) {
+    super(`Registry validation failed: ${issues.map((issue) => issue.message).join("; ")}`);
+    this.name = "RegistryIndexError";
+  }
 }
 
 export function supportsAppearance(entry: RegistryEntry, appearance: "light" | "dark"): boolean {
